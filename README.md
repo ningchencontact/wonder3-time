@@ -4,11 +4,12 @@
 
 ## 內容
 
-分頁切換三組進度：
+分頁切換四組進度：
 
 - **學校 Unit 3**：pen、pencil、marker、eraser、book、ruler；Is this your pencil?；主詞與所有格
+- **學校 Unit 4**（12 月新增）：box、chair、desk、in、on、under；Where's the eraser? It's under the chair. / Where are the books? They're in the box.。題目大多看圖作答，圖片由程式畫成 SVG（`PIC`），不用外部圖檔
 - **安親班 Unit 3**：watch a movie 等四個片語；He's / He isn't / They're / They aren't
-- **安親班 Unit 4**：sandwich、hot dog、soup、pancake、juice；What day…?；has / have、doesn't / don't、some / any
+- **安親班 Unit 4**：sandwich、hot dog、soup、pancake、juice，12 月加 hamburger、french fries、salad、milkshake、yogurt（`C4_F2`）；What day…?；has / have、doesn't / don't、some / any
 
 每組四種練習：單字、句型、縮寫、紙上聽寫。縮寫是重點（補撇、長短式互換、找錯、They're / Their / There）。
 
@@ -16,7 +17,7 @@
 
 ## 如何更新
 
-1. 編輯 `index.html`：題庫在 `學校 Unit 3`、`安親班 Unit 3`、`安親班 Unit 4` 三個區塊，改文字即可。新單元請複製區塊並加進 `UNITS`。
+1. 編輯 `index.html`：題庫在 `學校 Unit 3`、`學校 Unit 4`、`安親班 Unit 3`、`安親班 Unit 4` 四個區塊，改文字即可。新單元請複製區塊並加進 `UNITS`。新單字請加在清單最後面，舊的錯題紀錄才不會對到別題。
 2. 用瀏覽器開啟，每個單元各做一回確認。
 3. 推到 main：
 

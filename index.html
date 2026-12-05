@@ -39,7 +39,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--accent);outline
 .small{font-size:15px}
 
 /* 單元切換 */
-.tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:12px}
+.tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:12px}
 @media (max-width:520px){.tabs{grid-template-columns:1fr}}
 .unitbtn{min-height:64px;padding:8px 12px;border-radius:18px;background:var(--surface-2);border:3px solid var(--line);
   font-family:var(--display);font-weight:600;font-size:20px;line-height:1.2}
@@ -115,6 +115,18 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--accent);outline
 .opt.right{border-color:var(--good);background:var(--good-bg)}
 .opt.wrong{border-color:var(--soft);background:var(--soft-bg)}
 .opt[disabled]{cursor:default}
+
+/* 看圖題（圖片是程式畫的 SVG） */
+.pic{display:block;width:min(100%,360px);border-radius:18px;border:3px solid var(--line);overflow:hidden;background:#f3f7fb}
+.pic svg,.imgopt svg,.minipic svg{display:block;width:100%;height:auto}
+.imgopts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.imgopt{padding:6px;border-radius:18px;background:var(--surface);border:3px solid var(--line);min-width:0;overflow:hidden}
+.imgopt:active{border-color:var(--ink)}
+.imgopt.right{border-color:var(--good);background:var(--good-bg)}
+.imgopt.wrong{border-color:var(--soft);background:var(--soft-bg)}
+.minipics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:8px}
+.minipic{border-radius:12px;overflow:hidden;border:2px solid var(--line);background:#f3f7fb;text-align:center;font-family:var(--display);font-size:18px;color:#1d2b3a;padding-bottom:4px}
+.fbpic{width:120px;border-radius:10px;overflow:hidden;border:2px solid var(--line);margin-bottom:6px}
 
 /* 找錯 */
 .findline{display:flex;flex-wrap:wrap;justify-content:center;align-items:flex-end;gap:2px;font-family:var(--display);font-size:clamp(26px,5vw,36px)}
@@ -386,6 +398,172 @@ const SCH = {
   ))
 };
 
+/* ===================== 學校 Unit 4（看圖：in / on / under） ===================== */
+// 圖片都用程式畫（SVG），不載入外部檔案
+const PIC = (()=>{
+  const FLOOR = 172;
+  const OBJ = {
+    eraser:{w:46,h:20}, book:{w:64,h:15}, pencil:{w:84,h:11}, pen:{w:74,h:9},
+    ruler:{w:92,h:12}, marker:{w:66,h:14}, ball:{w:30,h:30}
+  };
+  const BOOKC = ['#3f7fd1','#2f9e78','#e08a2e'];
+  function one(o, L, T, k){
+    const {w,h}=OBJ[o], S='stroke="#24384d" stroke-width="2"';
+    switch(o){
+      case 'eraser': return `<rect x="${L}" y="${T}" width="${w}" height="${h}" rx="4" fill="#f6a5bf" ${S}/><rect x="${L+1}" y="${T+1}" width="${w*0.42}" height="${h-2}" rx="3" fill="#6b9be0"/>`;
+      case 'book':   return `<rect x="${L}" y="${T}" width="${w}" height="${h}" rx="3" fill="${BOOKC[k%3]}" ${S}/><rect x="${L+w-9}" y="${T+3}" width="6" height="${h-6}" fill="#ffffff"/>`;
+      case 'pencil': return `<rect x="${L}" y="${T}" width="${w-16}" height="${h}" fill="#f5c33b" ${S}/><rect x="${L}" y="${T}" width="9" height="${h}" fill="#f39bb5" ${S}/><polygon points="${L+w-16},${T} ${L+w},${T+h/2} ${L+w-16},${T+h}" fill="#f1d9a8" ${S}/>`;
+      case 'pen':    return `<rect x="${L}" y="${T}" width="${w}" height="${h}" rx="4" fill="#3b6fd6" ${S}/><rect x="${L+w-20}" y="${T}" width="20" height="${h}" rx="4" fill="#1f3f86"/>`;
+      case 'ruler':  { let t=''; for(let x=L+6;x<L+w-3;x+=8) t+=`<line x1="${x}" y1="${T}" x2="${x}" y2="${T+(((x-L-6)/8)%2?4:7)}" stroke="#8a6d1f" stroke-width="1.5"/>`;
+                       return `<rect x="${L}" y="${T}" width="${w}" height="${h}" rx="2" fill="#fde58a" stroke="#8a6d1f" stroke-width="2"/>${t}`; }
+      case 'marker': return `<rect x="${L}" y="${T}" width="${w}" height="${h}" rx="5" fill="#2fa36b" ${S}/><rect x="${L+w-20}" y="${T-1}" width="20" height="${h+2}" rx="5" fill="#16603d" ${S}/>`;
+      case 'ball':   return `<circle cx="${L+w/2}" cy="${T+h/2}" r="${h/2}" fill="#2bb3a5" ${S}/><path d="M${L+5} ${T+h/2} Q${L+w/2} ${T+4} ${L+w-5} ${T+h/2}" fill="none" stroke="#ffffff" stroke-width="3"/>`;
+    }
+    return '';
+  }
+  function objs(o, x, y, n){ // (x,y) = 東西底部中央
+    const {w,h}=OBJ[o]; let s='';
+    for(let k=0;k<n;k++){ const dx=(k%2?6:-4)*(n>1?1:0); s+=one(o, x-w/2+dx, y-h-k*(h+1), k); }
+    return s;
+  }
+  const W='stroke="#5c3a1c" stroke-width="2.5" stroke-linejoin="round"';
+  const F = {
+    box(part, open){ // part: 'back' 先畫；'front' 後畫
+      if(part==='back') return `<polygon points="208,104 224,88 224,156 208,172" fill="#a87440" ${W}/><polygon points="92,104 108,88 224,88 208,104" fill="#e2b783" ${W}/>`;
+      return `<rect x="92" y="104" width="116" height="68" fill="#c8935a" fill-opacity="${open?0.3:1}" ${W}/>`;
+    },
+    desk(part, open){
+      if(part==='back') return `<rect x="62" y="90" width="176" height="36" fill="#6e4a29" ${W}/><rect x="64" y="90" width="12" height="82" fill="#9a683a" ${W}/><rect x="224" y="90" width="12" height="82" fill="#9a683a" ${W}/>`;
+      return `<rect x="62" y="90" width="176" height="36" fill="#c08a52" fill-opacity="${open?0.12:0.25}" ${W}/><rect x="50" y="78" width="200" height="12" rx="3" fill="#b9824c" ${W}/>`;
+    },
+    chair(part){
+      if(part==='back') return `<rect x="182" y="34" width="12" height="80" rx="3" fill="#c98a4b" ${W}/><rect x="150" y="40" width="44" height="12" rx="3" fill="#c98a4b" ${W}/>`;
+      return `<rect x="104" y="122" width="10" height="50" fill="#c98a4b" ${W}/><rect x="182" y="122" width="10" height="50" fill="#c98a4b" ${W}/><rect x="98" y="112" width="98" height="10" rx="3" fill="#d99a5a" ${W}/>`;
+    }
+  };
+  const AT = { // 東西放的位置
+    box:{in:[150,166], on:[158,96]},
+    desk:{in:[150,124], on:[150,78], under:[150,FLOOR]},
+    chair:{on:[144,112], under:[148,FLOOR]}
+  };
+  // spec：{f:'desk', p:'under', o:'eraser', n:1}；沒有 o 就只畫家具
+  function svg(spec){
+    const {f,p,o,n=1}=spec;
+    let s=`<rect width="300" height="200" rx="16" fill="#f3f7fb"/><rect x="0" y="${FLOOR}" width="300" height="28" fill="#dde6ee"/>`;
+    const inside = o && p==='in';
+    s += F[f]('back', inside);
+    if(o && (p==='in')) s += objs(o, AT[f].in[0], AT[f].in[1], n);
+    if(o && p==='under'){ s += F[f]('front', false); s += objs(o, AT[f].under[0], AT[f].under[1], n); }
+    else { s += F[f]('front', inside); if(o && p==='on') s += objs(o, AT[f].on[0], AT[f].on[1], n); }
+    return `<svg viewBox="0 0 300 200" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">${s}</svg>`;
+  }
+  return {svg};
+})();
+const picEl = (spec, cls='pic') => el('div',{class:cls}, PIC.svg(spec));
+
+const S4_W = [
+  {w:'box',   zh:'箱子',     e:'📦', cat:'f', gaps:[1],   extra:['a','u','e'], tip:'box：b-o-x，結尾是 x。', pic:{f:'box'}},
+  {w:'chair', zh:'椅子',     e:'🪑', cat:'f', gaps:[2,3], extra:['e','y','r'], tip:'chair：ch + air，中間是 ai。', pic:{f:'chair'}},
+  {w:'desk',  zh:'書桌',     cat:'f', gaps:[1,2], extra:['i','a','c'], tip:'desk：d-e-s-k，中間是 es。', pic:{f:'desk'}},
+  {w:'in',    zh:'在…裡面', cat:'p', gaps:[0],   extra:['o','e','a'], tip:'in = 在裡面（東西被包在裡面）。', pic:{f:'desk',p:'in',o:'ball'}},
+  {w:'on',    zh:'在…上面', cat:'p', gaps:[0],   extra:['i','a','u'], tip:'on = 在上面（東西放在上面，有碰到）。', pic:{f:'desk',p:'on',o:'ball'}},
+  {w:'under', zh:'在…下面', cat:'p', gaps:[3,4], extra:['a','o','u'], tip:'under = 在下面；拼法 u-n-d-e-r，結尾是 er。', pic:{f:'desk',p:'under',o:'ball'}}
+];
+const S4_POOL = {f:['box','chair','desk'], p:['in','on','under']};
+const S4_OBJ = [['eraser','erasers'],['book','books'],['pencil','pencils'],['pen','pens'],['ruler','rulers'],['marker','markers']];
+const S4_SPOTS = [['in','box'],['on','box'],['in','desk'],['on','desk'],['under','desk'],['on','chair'],['under','chair']];
+const S4_PZH = {in:'裡面', on:'上面', under:'下面'}, S4_FZH = {box:'箱子', desk:'書桌', chair:'椅子'};
+const S4_OZH = {eraser:'橡皮擦', book:'書', pencil:'鉛筆', pen:'原子筆', ruler:'尺', marker:'彩色筆'};
+// 14 個固定場景：每個位置出現兩次，一次一個、一次很多個
+const S4_SCENES = Array.from({length:14}, (_,i)=>{
+  const [one_, many] = S4_OBJ[i%6], pl = i%2===1, [p,f] = S4_SPOTS[i%7];
+  const o=one_, noun = pl ? many : one_;
+  const q = pl ? `Where are the ${noun}?` : `Where's the ${noun}?`;
+  const a = `${pl?"They're":"It's"} ${p} the ${f}.`;
+  const zh = `${S4_OZH[o]}在${S4_FZH[f]}的${S4_PZH[p]}。`;
+  return {o, n:pl?2:1, pl, p, f, noun, q, a, zh, spec:{f,p,o,n:pl?2:1}};
+});
+const s4PrepTip = 'in = 在裡面；on = 在上面；under = 在下面。看圖片，東西在哪裡？';
+const s4NumTip = sc => sc.pl ? "很多個 → Where are…? They're…（They're = They are）。" : "一個 → Where's…? It's…（Where's = Where is，It's = It is）。";
+// 同一個東西放在別的位置，當作干擾圖
+function s4Others(sc){
+  const sameF = S4_SPOTS.filter(([p,f])=>f===sc.f && p!==sc.p), other = S4_SPOTS.filter(([p,f])=>f!==sc.f && p===sc.p);
+  const pick = sameF.concat(other, S4_SPOTS.filter(([p,f])=>f!==sc.f && p!==sc.p)).slice(0,2);
+  return pick.map(([p,f])=>({f,p,o:sc.o,n:sc.n}));
+}
+const SCH4 = {
+  name:'學校 Unit 4', sub:'in / on / under', cls:'',
+  desc:{words:'box、chair、desk、in、on、under（看圖）', grammar:"Where's…? It's under the chair.（看圖）", contr:"Where's、It's、They're", paper:'聽 iPad 念，寫在紙上'},
+  groups:{
+    words:[[['wPic'],2],[['wZh','wListen'],1],[['wGap'],2]],
+    grammar:[[['gWhere'],1],[['gPickPic'],1],[['gBe','gSubj'],1],[['gAns'],1],[['gOrder'],1]],
+    contr:[[['cShort','cLong'],2],[['cGap'],1],[['cFind'],1],[['cFill'],1]],
+    paper:[[['paper'],5]]
+  },
+  vocab:S4_W,
+  sentences:["Where's the eraser?","It's under the chair.","Where are the books?","They're in the box."],
+  pairsTitle:'縮寫：長的 → 短的',
+  pairs:[['Where is',"Where's"],['It is',"It's"],['They are',"They're"]],
+  notes:[
+    {h:'in / on / under', pics:[{f:'box',p:'in',o:'ball'},{f:'box',p:'on',o:'ball'},{f:'desk',p:'under',o:'ball'}], labels:['in 裡面','on 上面','under 下面']},
+    {h:'一個還是很多個？', html:"一個：<b>Where's</b> the eraser? → <span class=\"s\">It's</span> under the chair.<br>很多個：<b>Where are</b> the books? → <span class=\"s\">They're</span> in the box."},
+    {h:'聽起來一樣，意思不同', html:"<b>It's</b> = It is ・ <b>Its</b> = 它的。<b>They're</b> = They are ・ <b>Their</b> = 他們的。"}
+  ],
+  banks:{
+    wPic: S4_W.map(x=>({kind:'picword', pic:x.pic, a:x.w, pool:S4_POOL[x.cat], tip:x.tip, pt:`看圖選字：${x.zh}`})),
+    wZh: S4_W.map(x=>({kind:'zhword', zh:x.zh, e:x.e, a:x.w, pool:S4_POOL[x.cat], tip:x.tip})),
+    wListen: S4_W.map(x=>({kind:'listenword', a:x.w, pool:S4_POOL[x.cat], tip:x.tip})),
+    wGap: S4_W.filter(x=>x.w.length>2).map(x=>G(x.w, x.gaps, x.extra, {zh:x.zh, e:x.e, say:x.w, tip:x.tip})),
+    gWhere: S4_SCENES.map(sc=>({kind:'fill', pic:sc.spec, s:`${sc.q} ${sc.pl?"They're":"It's"} ___ the ${sc.f}.`,
+      a:sc.p, bad:['in','on','under'].filter(x=>x!==sc.p), tip:s4PrepTip, pt:`看圖填 in/on/under：${sc.a}`})),
+    gPickPic: S4_SCENES.map(sc=>({kind:'picpick', q:sc.q, s:sc.a, zh:sc.zh, opts:[sc.spec].concat(s4Others(sc)), tip:s4PrepTip})),
+    gBe: S4_SCENES.map(sc=>({kind:'fill', pic:sc.spec, s:`___ the ${sc.noun}?`, cue:sc.pl?'很多個':'一個',
+      a:sc.pl?'Where are':"Where's", bad:sc.pl?["Where's",'Where is']:['Where are','Wheres'], say:sc.q, tip:s4NumTip(sc), pt:`問句：${sc.q}`})),
+    gSubj: S4_SCENES.map(sc=>({kind:'fill', pic:sc.spec, s:`${sc.q} ___ ${sc.p} the ${sc.f}.`,
+      a:sc.pl?"They're":"It's", bad:sc.pl?["It's",'Their']:["They're",'Its'], say:`${sc.q} ${sc.a}`, tip:s4NumTip(sc), pt:`回答：${sc.a}`})),
+    gAns: S4_SCENES.map(sc=>{
+      const other = ['in','on','under'].filter(x=>x!==sc.p && (S4_SPOTS.some(([p,f])=>p===x&&f===sc.f)))[0] || (sc.p==='on'?'under':'on');
+      const subj = sc.pl?"They're":"It's", wrongSubj = sc.pl?"It's":"They're";
+      return {kind:'zhsent', pic:sc.spec, zh:sc.q, ask:'看圖，選出正確的回答', a:sc.a,
+        bad:[`${subj} ${other} the ${sc.f}.`, `${wrongSubj} ${sc.p} the ${sc.f}.`], tip:`${s4NumTip(sc)} ${s4PrepTip}`};
+    }),
+    gOrder: S4_SCENES.flatMap(sc=>[
+      {kind:'order', pic:sc.spec, s:sc.q, zh:`${S4_OZH[sc.o]}在哪裡？`, extra:[sc.pl?'is':'are'], tip:s4NumTip(sc)},
+      {kind:'order', pic:sc.spec, s:sc.a, zh:sc.zh, extra:[sc.pl?'Their':'Its'], tip:`${s4NumTip(sc)} 回答順序：It's / They're → in / on / under → the → 地方。`}
+    ]),
+    paper: paperItems(S4_W, ["Where's the eraser?","It's under the chair.","Where are the books?","They're in the box.","It's on the desk.","They're under the desk."]),
+    ...contrBanks(
+      [
+        {long:'Where is', short:"Where's", bs:['Wheres',"Where'is"], bl:['Where are','Where am'], tip:"Where is → Where's：i 不見了，撇放在 e 和 s 中間。"},
+        {long:'It is', short:"It's", bs:['Its',"It'is"], bl:['It are','It am'], tip:"It is → It's：i 不見了，用撇「'」代替。"},
+        {long:'They are', short:"They're", bs:['Theyre','Their'], bl:['They is','They am'], tip:"They are → They're：a 不見了，撇放在 y 和 r 中間。Their 是「他們的」。"}
+      ],
+      [
+        apoGap("Where's",{zh:"Where is 縮短",tip:"Where's：撇放在 e 和 s 中間。"}),
+        apoGap("Where's the eraser?",{tip:"Where's = Where is，撇放在 e 和 s 中間。"}),
+        apoGap("It's under the chair.",{tip:"It's = It is，撇放在 t 和 s 中間。"}),
+        apoGap("They're in the box.",{tip:"They're = They are，撇放在 y 和 r 中間。"}),
+        G("They're",[4,6],[',','a','r'],{zh:"They are 縮短",say:"They're",tip:"They're：撇放在 y 和 r 中間。"})
+      ],
+      [
+        {toks:["Wheres","the","eraser","?"], wrong:0, fixed:"Where's the eraser?", tip:"Where is → Where's，要有撇。"},
+        {toks:["Where","is","the","books","?"], wrong:1, fixed:"Where are the books?", tip:"books 是很多本，要用 Where are。"},
+        {toks:["Where's","the","pencils","?"], wrong:0, fixed:"Where are the pencils?", tip:"pencils 是很多枝，要用 Where are。"},
+        {toks:["Its","under","the","chair","."], wrong:0, fixed:"It's under the chair.", tip:"It is → It's，要有撇。Its 是「它的」。"},
+        {toks:["Their","in","the","box","."], wrong:0, fixed:"They're in the box.", tip:"They are → They're；Their 是「他們的」。"},
+        {toks:["Where","are","the","books","?","It's","in","the","box","."], wrong:5, fixed:"Where are the books? They're in the box.", tip:"很多本書，回答用 They're，不用 It's。"}
+      ],
+      [
+        {s:"___ the eraser? (Where is)", a:"Where's", bad:['Wheres','Where are'], tip:"Where is → Where's。"},
+        {s:"___ in the box. (They are)", a:"They're", bad:['Their','There'], tip:"They are → They're。"},
+        {s:"___ under the chair. (It is)", a:"It's", bad:['Its','It'], tip:"It is → It's。"},
+        {s:"Where ___ the books?", a:'are', bad:['is',"'s"], tip:"books 是很多本，用 are。"},
+        {s:"Where ___ the ruler?", a:'is', bad:['are','am'], tip:"ruler 是一把，用 is（Where is = Where's）。"}
+      ]
+    )
+  }
+};
+
 /* ===================== 安親班 Unit 3 ===================== */
 const C3_P = [
   {w:'watch a movie',     zh:'看電影',   e:'🎬', ing:'watching a movie',     gaps:[3,10],  extra:['k','w','s'], tip:'watch：w-a-t-c-h，有 tc；movie：m-o-v-i-e。'},
@@ -489,6 +667,15 @@ const C4_F = [
   {w:'pancake',  zh:'鬆餅',   e:'🥞', gaps:[3,6], extra:['k','s','i'], tip:'pancake：pan + cake，結尾 cake 有 e。', pl:'pancakes', plbad:['pancakees','pancake'], pltip:'pancake 直接加 s：pancakes。'},
   {w:'juice',    zh:'果汁',   e:'🧃', gaps:[2,3], extra:['s','y','u'], tip:'juice：j-u-i-c-e，中間 ic。'}
 ];
+// 12 月新增的單字（接在後面，舊的錯題紀錄才不會對錯題目）
+const C4_F2 = [
+  {w:'hamburger',    zh:'漢堡',   e:'🍔', gaps:[4,5], extra:['e','a','i'], tip:'hamburger：ham + bur + ger，中間是 ur。'},
+  {w:'french fries', zh:'薯條',   e:'🍟', gaps:[8,9], extra:['e','y','a'], tip:'fries：f-r-i-e-s，r 在 i 前面，不是 fires。french 結尾是 ch。'},
+  {w:'salad',        zh:'沙拉',   e:'🥗', gaps:[1,3], extra:['e','o','u'], tip:'salad：s-a-l-a-d，兩個 a，中間沒有 e。'},
+  {w:'milkshake',    zh:'奶昔',   e:'🥤', gaps:[5,7], extra:['r','c','s'], tip:'milkshake：milk + shake，結尾是 shake（k 不是 r）。'},
+  {w:'yogurt',       zh:'優格',   gaps:[3,4], extra:['a','e','o'], tip:'yogurt：yo + gurt，g 後面是 ur。'}
+];
+const C4_ALL = C4_F.concat(C4_F2);
 const C4_DAYS = [
   ['Monday','星期一',['Munday','Mondey'],'Monday：Mon + day。'],
   ['Tuesday','星期二',['Tuseday','Tuesdey'],'Tuesday：T-u-e-s + day。'],
@@ -509,20 +696,22 @@ const C4_ORDER = [
   ["She doesn't have any sandwiches.","她沒有三明治。",["don't"]],
   ["They don't have any hamburgers.","他們沒有漢堡。",["doesn't"]],
   ["He doesn't have any juice.","他沒有果汁。",['has']],
-  ["They don't have any pancakes.","他們沒有鬆餅。",['some']]
+  ["They don't have any pancakes.","他們沒有鬆餅。",['some']],
+  ["He has some french fries.","他有一些薯條。",['have']],
+  ["She doesn't have any yogurt.","她沒有優格。",['some']]
 ];
 const c4OrderTip = s => /^What/.test(s) ? "問今天星期幾：What day is it today?" : /^It's/.test(s) ? "回答：It's ＋ 星期幾（星期要大寫開頭）。"
   : /doesn't|don't/.test(s) ? "He / She → doesn't；They → don't。後面用 have + any。" : "He / She → has；They → have。肯定句用 some。";
 const C4 = {
   name:'安親班 Unit 4', sub:'have / any / some', cls:'plum',
-  desc:{words:'sandwich、hot dog、soup、pancake、juice', grammar:"What day…? ・ has / have ・ doesn't / don't", contr:"doesn't、don't、It's", paper:'聽 iPad 念，寫在紙上'},
+  desc:{words:'sandwich、hot dog、soup、pancake、juice、hamburger、french fries、salad、milkshake、yogurt', grammar:"What day…? ・ has / have ・ doesn't / don't", contr:"doesn't、don't、It's", paper:'聽 iPad 念，寫在紙上'},
   groups:{
     words:[[['wZh'],1],[['wListen'],1],[['wGap'],2],[['wPlural'],1]],
     grammar:[[['gDay'],1],[['gHas','gSome'],1],[['gNeg','gHave'],1],[['gZh'],1],[['gOrder'],1]],
     contr:[[['cShort','cLong'],2],[['cGap'],1],[['cFind'],1],[['cFill'],1]],
     paper:[[['paper'],5]]
   },
-  vocab:C4_F,
+  vocab:C4_ALL,
   sentences:["What day is it today?","It's Friday.","He has some sandwiches.","She doesn't have any sandwiches.","They have some pancakes.","They don't have any hamburgers."],
   pairsTitle:'縮寫：長的 → 短的',
   pairs:[['does not',"doesn't"],['do not',"don't"],['It is',"It's"]],
@@ -530,21 +719,23 @@ const C4 = {
     {h:'has 還是 have？', html:"<b>He / She</b> → <span class=\"s\">has</span>。<b>They</b> → <span class=\"s\">have</span>。"},
     {h:"doesn't 還是 don't？", html:"<b>He / She</b> → <span class=\"s\">doesn't</span>。<b>They</b> → <span class=\"s\">don't</span>。後面都用 <b>have</b>（不用 has）。"},
     {h:'some 還是 any？', html:"有 → <b>some</b>：He has <b>some</b> sandwiches. ・ 沒有 → <b>any</b>：She doesn't have <b>any</b> sandwiches."},
-    {h:'複數', html:"sandwich → sandwich<b>es</b> ・ hot dog → hot dog<b>s</b> ・ pancake → pancake<b>s</b> ・ hamburger → hamburger<b>s</b>"},
+    {h:'複數', html:"sandwich → sandwich<b>es</b> ・ hot dog → hot dog<b>s</b> ・ pancake → pancake<b>s</b> ・ hamburger → hamburger<b>s</b> ・ milkshake → milkshake<b>s</b> ・ french fries 本來就是複數"},
+    {h:'容易拼錯', html:"fr<span class=\"s\">ie</span>s（不是 fires）・ sal<span class=\"s\">a</span>d（不是 salead）・ milk<span class=\"s\">shake</span>（不是 milkshare）・ yog<span class=\"s\">ur</span>t"},
     {h:'星期', html:"Monday ・ Tuesday ・ Wednesday ・ Thursday ・ Friday ・ Saturday ・ Sunday（開頭要大寫）"}
   ],
-  banks:Object.assign(wordBanks(C4_F), {
+  banks:Object.assign(wordBanks(C4_ALL), {
     wPlural: [].concat(
       C4_F.filter(f=>f.pl).map(f=>({kind:'fill', s:`one ${f.w} → two ___`, a:f.pl, bad:f.plbad, tip:f.pltip, say:f.pl, big:true, pt:`複數 ${f.w}`})),
-      [{kind:'fill', s:'one hamburger → two ___', a:'hamburgers', bad:['hamburgeres','hamburger'], tip:'hamburger 直接加 s：hamburgers。', say:'hamburgers', big:true, pt:'複數 hamburger'}]),
+      [{kind:'fill', s:'one hamburger → two ___', a:'hamburgers', bad:['hamburgeres','hamburger'], tip:'hamburger 直接加 s：hamburgers。', say:'hamburgers', big:true, pt:'複數 hamburger'},
+       {kind:'fill', s:'one milkshake → two ___', a:'milkshakes', bad:['milkshakees','milkshares'], tip:'milkshake 直接加 s：milkshakes。', say:'milkshakes', big:true, pt:'複數 milkshake'}]),
     gDay: C4_DAYS.map(([a,zh,bad,tip])=>({kind:'fill', s:"What day is it today? It's ___.", cue:`今天是${zh}`, a, bad, tip, say:`What day is it today? It's ${a}.`, pt:`今天是${zh}`})),
-    gHas: [['He','has','sandwiches'],['She','has','hot dogs'],['They','have','pancakes'],['He','has','hamburgers'],['She','has','pancakes'],['They','have','sandwiches'],['They','have','hot dogs'],['He','has','pancakes']]
+    gHas: [['He','has','sandwiches'],['She','has','hot dogs'],['They','have','pancakes'],['He','has','hamburgers'],['She','has','pancakes'],['They','have','sandwiches'],['They','have','hot dogs'],['He','has','pancakes'],['She','has','french fries'],['They','have','milkshakes'],['He','has','hamburgers'],['They','have','french fries']]
       .map(([S,v,f])=>({kind:'fill', s:`${S} ___ some ${f}.`, a:v, bad:[v==='has'?'have':'has'], tip:'He / She → has；They → have。'})),
     gSome: [['He has ___ sandwiches.','some'],["She doesn't have ___ sandwiches.",'any'],['They have ___ pancakes.','some'],["They don't have ___ hamburgers.",'any'],
             ['She has ___ hot dogs.','some'],["He doesn't have ___ pancakes.",'any'],['They have ___ sandwiches.','some'],["They don't have ___ hot dogs.",'any']]
       .map(([s,a])=>({kind:'fill', s, a, bad:[a==='some'?'any':'some'], tip:"有（肯定句）→ some；沒有（doesn't / don't）→ any。"})),
     gNeg: [['She','doesn\'t','don\'t','sandwiches'],['They','don\'t','doesn\'t','hamburgers'],['He','doesn\'t','don\'t','soup'],['They','don\'t','doesn\'t','juice'],
-           ['She','doesn\'t','don\'t','pancakes'],['They','don\'t','doesn\'t','hot dogs'],['He','doesn\'t','don\'t','hamburgers'],['They','don\'t','doesn\'t','sandwiches']]
+           ['She','doesn\'t','don\'t','pancakes'],['They','don\'t','doesn\'t','hot dogs'],['He','doesn\'t','don\'t','hamburgers'],['They','don\'t','doesn\'t','sandwiches'],['She','doesn\'t','don\'t','yogurt'],['They','don\'t','doesn\'t','salad'],['He','doesn\'t','don\'t','milkshakes']]
       .map(([S,a,b,f])=>({kind:'fill', s:`${S} ___ have any ${f}.`, a, bad:[b,'not'], tip:"He / She → doesn't；They → don't。"})),
     gHave: [["She doesn't ___ any sandwiches.",'have',['has','haves']],["He doesn't ___ any juice.",'have',['has','haves']],["They don't ___ any pancakes.",'have',['has','haves']],["She doesn't ___ any soup.",'have',['has','haves']]]
       .map(([s,a,bad])=>({kind:'fill', s, a, bad, tip:"doesn't / don't 後面都用 have，不用 has。"})),
@@ -558,6 +749,7 @@ const C4 = {
     ].map(([zh,a,bad])=>({kind:'zhsent', zh, a, bad, tip:c4OrderTip(a)})),
     gOrder: C4_ORDER.map(([s,zh,extra])=>({kind:'order', s, zh, extra, tip:c4OrderTip(s)})),
     paper: paperItems(C4_F, ["What day is it today?","It's Friday.","He has some sandwiches.","She doesn't have any sandwiches.","They have some pancakes.","They don't have any hamburgers."])
+      .concat(paperItems(C4_F2, ["He has some french fries.","She doesn't have any yogurt."]))
   }, contrBanks(
     [
       {long:'does not', short:"doesn't", bs:['doesnt',"does'nt"], bl:['do not','does is'], tip:"doesn't：o 不見了，撇放在 n 和 t 中間。He / She 用 doesn't。"},
@@ -593,7 +785,7 @@ const C4 = {
   ))
 };
 
-const UNITS = {school3:SCH, care3:C3, care4:C4};
+const UNITS = {school3:SCH, school4:SCH4, care3:C3, care4:C4};
 
 /* ===================== 儲存 ===================== */
 const store = {
@@ -650,7 +842,7 @@ function slowBtn(text){ const b=el('button',{class:'speak',type:'button'},SPEAKE
 /* ===================== 出題 ===================== */
 const itemOf = q => UNITS[q.u].banks[q.b][q.i];
 const keyOf = q => `${q.u}|${q.b}|${q.i}`;
-const TYPE_LABEL = {zhword:'中翻英', listenword:'聽一聽', gap:'挖空拼字', fill:'選選看', zhsent:'選出正確的句子', order:'排句子', find:'找錯', paper:'紙上聽寫'};
+const TYPE_LABEL = {zhword:'中翻英', listenword:'聽一聽', gap:'挖空拼字', fill:'選選看', zhsent:'選出正確的句子', order:'排句子', find:'找錯', paper:'紙上聽寫', picword:'看圖選字', picpick:'聽句子選圖'};
 
 function pickItem(u, bankNames, used){
   const U=UNITS[u];
@@ -710,8 +902,8 @@ function hintFor(it){
 }
 function hintCard(q, it){
   const card=el('div',{class:'hintcard',role:'status'},`<b>再試一次</b><div>${hintFor(it)}</div>`);
-  if(it.kind==='listenword' || it.kind==='gap'){
-    const row=el('div',{class:'row'}); row.appendChild(speakBtn(it.say||it.target||it.a,'再聽一次')); card.appendChild(row);
+  if(it.kind==='listenword' || it.kind==='gap' || it.kind==='picpick'){
+    const row=el('div',{class:'row'}); row.appendChild(speakBtn(it.kind==='picpick'?it.s:(it.say||it.target||it.a),'再聽一次')); card.appendChild(row);
   }
   return card;
 }
@@ -763,6 +955,8 @@ function promptText(q){
     case 'order': return `排句子：${it.s}`;
     case 'find': return `找錯：${it.toks.join(' ')}`;
     case 'paper': return `紙上聽寫：${it.text}`;
+    case 'picword': return `看圖選字：${it.a}`;
+    case 'picpick': return `聽句子選圖：${it.s}`;
   }
   return q.kind;
 }
@@ -886,6 +1080,7 @@ const RENDER = {
   // 句子填空（選擇）
   fill(q, body, it){
     const pr=mkPrompt(body);
+    if(it.pic) pr.appendChild(picEl(it.pic));
     if(it.cue) pr.appendChild(el('div',{class:'cue'},esc(it.cue)));
     pr.appendChild(el('div',{class:'sentence'+(it.big?' sbig':'')}, sentenceHTML(it.s)));
     if(it.zh) pr.appendChild(el('div',{class:'zh'},esc(it.zh)));
@@ -896,14 +1091,17 @@ const RENDER = {
   // 看中文，選正確的英文句子
   zhsent(q, body, it){
     const pr=mkPrompt(body);
+    if(it.pic) pr.appendChild(picEl(it.pic));
     pr.appendChild(el('div',{class:'sentence'},esc(it.zh)));
-    pr.appendChild(el('div',{class:'zh'},'選出正確的英文句子'));
+    pr.appendChild(el('div',{class:'zh'},esc(it.ask||'選出正確的英文句子')));
+    if(it.pic) pr.appendChild(speakBtn(it.zh));
     mcq(body, [it.a].concat(it.bad).map(x=>({value:x,label:x})), it.a,
       v=>answer(q, v===it.a, v, esc(it.a), it.a, it.tip));
   },
   // 排字卡
   order(q, body, it){
     const pr=mkPrompt(body);
+    if(it.pic) pr.appendChild(picEl(it.pic));
     if(it.zh) pr.appendChild(el('div',{class:'sentence'},esc(it.zh)));
     pr.appendChild(el('div',{class:'zh'},'把字卡排成英文（句首大寫、句尾有標點）。有的字卡用不到。'));
     const words=it.s.split(' '), extra=it.extra||[];
@@ -932,6 +1130,36 @@ const RENDER = {
       line.appendChild(b);
     });
     body.appendChild(line);
+  },
+  // 看圖，選出正確的英文單字
+  picword(q, body, it){
+    const pr=mkPrompt(body);
+    pr.appendChild(picEl(it.pic));
+    pr.appendChild(el('div',{class:'zh'},'看圖，選出正確的英文'));
+    const opts=[it.a].concat(it.pool.filter(x=>x!==it.a)).slice(0,3);
+    mcq(body, opts.map(x=>({value:x,label:x})), it.a,
+      v=>answer(q, v===it.a, v, `<div class="fbpic">${PIC.svg(it.pic)}</div>${esc(it.a)}`, it.a, it.tip));
+  },
+  // 聽（看）句子，選出正確的圖
+  picpick(q, body, it){
+    const pr=mkPrompt(body);
+    pr.appendChild(el('div',{class:'zh'},esc(it.q)));
+    pr.appendChild(el('div',{class:'sentence'},esc(it.s)));
+    pr.appendChild(el('div',{class:'zh'},'聽句子，選出正確的圖'));
+    const row=el('div',{class:'row center'}); row.append(speakBtn(it.s,'再聽一次'), slowBtn(it.s)); pr.appendChild(row);
+    const grid=el('div',{class:'imgopts'});
+    shuffle(it.opts.map((sp,k)=>k)).forEach(k=>{
+      const b=el('button',{class:'imgopt',type:'button','aria-label':'圖片選項'}, PIC.svg(it.opts[k]));
+      b.dataset.v=k;
+      b.onclick=()=>{
+        const sp=it.opts[k], given=`${sp.p} the ${sp.f}`;
+        const r=answer(q, k===0, given, `<div class="fbpic">${PIC.svg(it.opts[0])}</div>${esc(it.s)}`, it.s, it.tip);
+        if(r==='done'){ b.classList.add(k===0?'right':'wrong'); if(k!==0) [...grid.children].find(c=>c.dataset.v==='0')?.classList.add('right'); }
+      };
+      grid.appendChild(b);
+    });
+    body.appendChild(grid);
+    setTimeout(()=>speak(it.s),300);
   },
   // 紙上聽寫
   paper(q, body, it){
@@ -1010,7 +1238,11 @@ function renderNotes(U){
   const pairs=el('div',{class:'pairs'});
   U.pairs.forEach(([a,b])=>{ const p=el('button',{class:'pair',type:'button'},`<span>${esc(a)}</span><span>→ <b>${esc(b)}</b></span>`); p.onclick=()=>speakSeq([a,b]); pairs.appendChild(p); });
   n.appendChild(pairs);
-  U.notes.forEach(x=>{ n.appendChild(el('h3',{},esc(x.h))); n.appendChild(el('p',{},x.html)); });
+  U.notes.forEach(x=>{
+    n.appendChild(el('h3',{},esc(x.h)));
+    if(x.pics){ const g=el('div',{class:'minipics'}); x.pics.forEach((sp,k)=>g.appendChild(el('div',{class:'minipic'},PIC.svg(sp)+esc(x.labels[k])))); n.appendChild(g); }
+    if(x.html) n.appendChild(el('p',{},x.html));
+  });
 }
 function showResult(){
   const arr=R(), ok=arr.filter(x=>x==='ok').length, fix=arr.filter(x=>x==='fix').length, no=arr.filter(x=>x==='no').length;
