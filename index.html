@@ -249,7 +249,7 @@ th{font-size:14px;color:var(--muted);letter-spacing:.04em}
 <script>
 /* ===================== 設定（之後要調整改這裡） ===================== */
 const ROUND = 5;          // 每回題數
-const TOO_FAST = 2000;    // 少於這個毫秒數就按，視為亂按、不算分
+const TOO_FAST = 0;       // 太快作答的鎖定：0 = 關閉。要恢復就改回毫秒數（例如 2000）
 const MAX_REVIEW = 2;     // 每回最多放幾題舊錯題
 const KEY = {settings:'kid2_nov_settings', errors:'kid2_nov_errors', day:'kid2_nov_day', unit:'kid2_nov_unit'};
 const MODE_KEYS = ['words','grammar','contr','paper'];
