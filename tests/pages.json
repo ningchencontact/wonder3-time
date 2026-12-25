@@ -1,0 +1,9 @@
+[
+  {
+    "name": "英文複習",
+    "file": "index.html",
+    "type": "units",
+    "tooFast": 1000,
+    "keys": ["kid2_nov_settings", "kid2_nov_errors", "kid2_nov_day", "kid2_nov_unit"]
+  }
+]

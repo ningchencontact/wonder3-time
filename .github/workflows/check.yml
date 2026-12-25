@@ -1,0 +1,58 @@
+name: 練習頁檢查
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  check:
+    name: 檢查題庫
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pages: read
+    outputs:
+      pages_source: ${{ steps.pages.outputs.source }}
+    steps:
+      - uses: actions/checkout@v7
+      - run: npm install --no-save --no-package-lock playwright-core@1.66.1
+      - run: node tests/check.mjs
+      # Pages 的 Source 還沒改成 GitHub Actions 時，只檢查、不部署
+      - id: pages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: echo "source=$(gh api "repos/$GITHUB_REPOSITORY/pages" --jq .build_type || echo unknown)" >> "$GITHUB_OUTPUT"
+
+  deploy:
+    name: 更新網頁
+    needs: check
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && needs.check.outputs.pages_source == 'workflow'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+      - run: |
+          mkdir _site
+          git ls-files -- '*.html' | xargs -d '\n' cp --parents -t _site
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: _site
+      - id: deploy
+        uses: actions/deploy-pages@v5
