@@ -128,6 +128,12 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--accent);outline
 .minipic{border-radius:12px;overflow:hidden;border:2px solid var(--line);background:#f3f7fb;text-align:center;font-family:var(--display);font-size:18px;color:#1d2b3a;padding-bottom:4px}
 .fbpic{width:120px;border-radius:10px;overflow:hidden;border:2px solid var(--line);margin-bottom:6px}
 
+/* 短文 */
+.story{border-radius:18px;padding:14px 18px;background:var(--surface-2);border:2px solid var(--line);text-align:left}
+.story ol{margin:0 0 8px;padding-left:1.6em;font-family:var(--display);font-size:clamp(20px,3.2vw,25px);line-height:1.55}
+.story li::marker{color:var(--muted);font-size:.8em}
+.story p{margin:0 0 10px}
+
 /* 找錯 */
 .findline{display:flex;flex-wrap:wrap;justify-content:center;align-items:flex-end;gap:2px;font-family:var(--display);font-size:clamp(26px,5vw,36px)}
 .tok{padding:6px 10px;border-radius:12px;border:3px dashed var(--line);background:var(--surface);min-height:64px}
@@ -252,11 +258,14 @@ const ROUND = 5;          // 每回題數
 const TOO_FAST = 1000;    // 少於這個毫秒數就按，視為亂按、不算分（0 = 關閉）
 const MAX_REVIEW = 2;     // 每回最多放幾題舊錯題
 const KEY = {settings:'kid2_nov_settings', errors:'kid2_nov_errors', day:'kid2_nov_day', unit:'kid2_nov_unit'};
-const MODE_KEYS = ['words','grammar','contr','paper'];
+const MODE_KEYS = ['words','grammar','contr','paper'];   // 每個單元都要有
+const OPT_MODES = ['read'];                             // 有寫 groups.read 的單元才會出現
+const modesOf = u => ['words','grammar','contr','read','paper'].filter(m=>UNITS[u].groups[m]);
 const MODE_INFO = {
   words:  {name:'單字',     badge:'先做', color:'--hint'},
   grammar:{name:'句型',     badge:'',     color:''},
   contr:  {name:'縮寫',     badge:'重點', color:'--plum'},
+  read:   {name:'短文',     badge:'',     color:''},
   paper:  {name:'紙上聽寫', badge:'像考試', color:'--tens'}
 };
 
@@ -321,25 +330,86 @@ const SCH_ORDER = [
   ["It's my pencil.","這是我的鉛筆。",["me"]],
   ["It's his book.","這是他的書。",["he's"]],
   ["It's her ruler.","這是她的尺。",["she"]],
-  ["It's your pen.","這是你的原子筆。",["you're"]]
+  ["It's your pen.","這是你的原子筆。",["you're"]],
+  ["This is my eraser.","這是我的橡皮擦。",["I"]],
+  ["That is your marker.","那是你的彩色筆。",["you"]],
+  ["Is that your eraser?","那是你的橡皮擦嗎？",["you"]],
+  ["This is his ruler.","這是他的尺。",["he"]],
+  ["That is her book.","那是她的書。",["his"]],
+  ["That is his book.","那是他的書。",["are"],"一個東西用 is。順序：That is → 誰的 → 東西。"],
+  ["This is my eraser.","這是我的橡皮擦。",["erasers."],"This is 說的是一個，東西不加 s。順序：This is → 誰的 → 東西。"],
+  ["It is your book.","這是你的書。",["you"],"東西前面要放「誰的」。you 是「你」，不是「你的」。"],
+  ["Is it Ben's pencil?","這是 Ben 的鉛筆嗎？",["Ben"],"名字加 's 才是「誰的」。問句順序：Is it → 誰的 → 東西 → ?"],
+  ["It's Amy's ruler.","這是 Amy 的尺。",["Amy"],"名字加 's 才是「誰的」。回答順序：It's → 誰的 → 東西。"],
+  ["No, it's not. It's Tom's pen.","不，它不是。它是 Tom 的原子筆。",["Yes,"],"先說不是，再說是誰的：No, it's not. → It's → 誰的 → 東西。"]
 ];
+// 常錯：看圖找主人。names 是上面的名牌，objs 是下面的東西，link[i] = 第 i 個名牌連到第幾個東西
+const SCH_OWN = [
+  {names:['Tom','Amy','Ben'], objs:['book','pencil','ruler'],  link:[1,0,2]},
+  {names:['Amy','Ben','Tom'], objs:['pen','marker','eraser'],  link:[0,2,1]},
+  {names:['Ben','Tom','Amy'], objs:['ruler','book','marker'],  link:[0,1,2]},
+  {names:['Tom','Ben','Amy'], objs:['eraser','pen','book'],    link:[1,0,2]},
+  {names:['Amy','Tom','Ben'], objs:['pencil','eraser','pen'],  link:[0,2,1]},
+  {names:['Ben','Amy','Tom'], objs:['marker','ruler','pencil'],link:[1,0,2]}
+];
+const schOwner = (sc,k) => sc.names[sc.link.indexOf(k)]; // 第 k 個東西是誰的
+const SCH_WHOSE_TIP = "東西前面要放「誰的」，例如 my、his、her。I、you、he、she 是人，不是「誰的」。";
+const SCH_BE_TIP = 'is 說的是一個，東西不加 s；are 說的是很多個，東西要加 s。';
 const schOrderTip = s => /^Is /.test(s) ? '問句順序：Is → this / that → 誰的 → 東西 → ?'
+  : /^(This|That) is/.test(s) ? '句尾是「.」，不是問句：This / That → is → 誰的 → 東西。'
   : /^It's/.test(s) ? "回答順序：It's → 誰的 → 東西。It's = It is，要有撇。"
   : "回答：Yes, it is. 或 No, it's not.（it's = it is）。";
+const schStartTip = '句尾是「?」→ 問句，Is 放最前面。句尾是「.」→ This is / That is。';
+const schHisHerTip = '他（男生）的 → his；她（女生）的 → her。';
+const schPair = (a, bad, tip) => ({kind:'zhsent', label:'配對', zh:'哪一組配對了？', ask:'主詞 → 誰的', a, bad, say:a.replace(' → ',', '), tip, pt:`主詞和所有格配對：${a}`});
+// 短文：神話人物。一回 5 題都問同一篇
+const SCH_STORY = {
+  home:{gloss:'Apollo 阿波羅（男生） ・ Athena 雅典娜（女生） ・ on the floor 在地上 ・ belong to 屬於', lines:[
+    'Apollo and Athena are at home.',
+    'Athena sees a ruler on the floor.',
+    '"Is this your ruler?" Athena asks.',
+    '"No, it\'s not. It\'s Mom\'s ruler," Apollo says.',
+    'They take the ruler to Mom.']},
+  school:{gloss:'Athena 雅典娜（女生） ・ Pan 牧神潘（男生） ・ belong to 屬於 ・ lost and found 失物招領', lines:[
+    'Athena and Pan are at school.',
+    'Pan sees a book and a marker.',
+    '"Is that your book?" Pan asks.',
+    '"Yes, it is," Athena says.',
+    '"Is that your marker?" Pan asks.',
+    '"No, it\'s not," Athena says.',
+    'They take the marker to the lost and found.']},
+  park:{gloss:'Apollo 阿波羅（男生） ・ Pan 牧神潘（男生） ・ Athena 雅典娜（女生） ・ belong to 屬於', lines:[
+    'Apollo and Pan are at the park.',
+    'Apollo sees a pencil and an eraser.',
+    '"Is this your pencil?" Apollo asks.',
+    '"No, it\'s not. It\'s Athena\'s pencil," Pan says.',
+    '"Is this her eraser?" Apollo asks.',
+    '"No, it\'s not. It\'s my eraser," Pan says.',
+    '"Nice! We can go home now!" Apollo says.']}
+};
+// [問題, 正確答案, 干擾選項, 提示]；問題裡有 ___ 的是填空
+const schRead = (st, rows) => rows.map(([ask,a,bad,tip])=>Object.assign({story:st, a, bad, tip, pt:`短文：${ask}`},
+  ask.includes('___') ? {kind:'fill', s:ask} : {kind:'zhsent', zh:ask, ask:'看短文，選出正確的回答'}));
 const SCH = {
   name:'學校 Unit 3', sub:'文具・this / that', cls:'teal',
-  desc:{words:'pen、pencil、marker、eraser、book、ruler', grammar:'Is this your pencil? ・ 所有格', contr:"it's、isn't、their / they're", paper:'聽 iPad 念，寫在紙上'},
+  desc:{words:'pen、pencil、marker、eraser、book、ruler', grammar:'he → his ・ Is this / This is ・ 看圖回答', contr:"it's、isn't、their / they're", read:'讀一篇神話人物的小故事，回答問題', paper:'聽 iPad 念，寫在紙上'},
   groups:{
     words:[[['wZh'],1],[['wListen'],1],[['wGap'],3]],
-    grammar:[[['gThis'],1],[['gReply'],1],[['gPoss','gMy'],2],[['gOrder'],1]],
+    grammar:[[['gHis'],1],[['gStart','gOne','gIsAre'],1],[['gOwner','gOwnAns','gReply','gTalk'],1],[['gIsPoss','gWho','gPoss','gMy','gThis'],1],[['gOrder','gFind'],1]],
     contr:[[['cShort','cLong'],2],[['cGap'],1],[['cFind'],1],[['cFill'],1]],
+    read:[[['rHome','rSchool','rPark'],5,true]],
     paper:[[['paper'],5]]
   },
   vocab:SCH_W,
-  sentences:["Is this your pencil?","Is that his book?","Yes, it is.","No, it's not.","It's my pencil."],
+  sentences:["Is this your pencil?","Is that his book?","Yes, it is.","No, it's not.","It's my pencil.","That is his book.","No, it's not. It's Ben's pencil."],
   pairsTitle:'主詞 → 所有格（誰的）',
   pairs:SCH_POSS.map(x=>[x.s, x.p]),
   notes:[
+    {h:'Is this 還是 This is？', html:"看句尾：<b>?</b> 是問句 → <span class=\"s\">Is this</span> your pencil? ・ <b>.</b> 不是問句 → <span class=\"s\">This is</span> my pencil."},
+    {h:'his 和 her', html:"男生 he → <b>his</b>（他的）・ 女生 she → <b>her</b>（她的）。東西前面要用「誰的」：<b>my</b> eraser，不是 I eraser；<b>your</b> book，不是 you book。"},
+    {h:'一個還是很多個？', html:"一個，不加 s：<b>This is</b> my eraser. ・ 很多個，加 s：<b>They are</b> my pen<span class=\"s\">s</span>."},
+    {h:'看圖回答', html:"先找到東西的主人，再跟題目的名字比。名字一樣 → Yes, it is.；名字不一樣 → No, it's not. It's <span class=\"s\">Ben's</span> pencil."},
+    {h:'讀短文', html:"<b>Where</b> 問在哪裡 ・ <b>What</b> 問什麼東西 ・ <b>Who does it belong to?</b> 問是誰的。先看問題，再回短文找那一行；短文沒有寫的，就是 We don't know."},
     {h:'this 和 that', html:"<span class=\"s\">this</span> = 這個（東西在身邊）；<span class=\"s\">that</span> = 那個（東西在遠遠的地方）。Is <b>this</b> your pencil? ・ Is <b>that</b> his book?"},
     {h:'回答', html:"Yes, it is. ・ No, <b>it's</b> not.（it's = it is，撇不能漏）・ It's my pencil."},
     {h:'聽起來一樣，意思不同', html:"<b>their</b> = 他們的 ・ <b>they're</b> = they are ・ <b>there</b> = 那裡。<b>your</b> = 你的 ・ <b>you're</b> = you are。<b>his</b> = 他的 ・ <b>he's</b> = he is。"}
@@ -354,14 +424,122 @@ const SCH = {
     gReply: [["this","your","pencil",1],["that","his","book",0],["this","her","ruler",0],["that","your","pen",1],["this","his","marker",1],["that","her","eraser",0]].map(([d,p,n,yes])=>({
       kind:'fill', s:`Is ${d} ${p} ${n}? ___`, cue:yes?'答案是：對':'答案是：不對',
       a:yes?'Yes, it is.':"No, it's not.", bad:yes?["No, it's not.","Yes, it's not."]:['Yes, it is.','No, it is.'],
-      tip:"對 → Yes, it is.；不對 → No, it's not.（it's = it is）。"})),
+      tip:"對 → Yes, it is.；不對 → No, it's not.（it's = it is）。"})).concat([
+      {kind:'fill', s:'Is this your pen? ___', cue:'答案是：不對', a:"No, it's not my pen.", bad:['Yes, I am.',"It's a pen."], tip:'問 Is this…?，回答要用 Yes 或 No 開頭，而且要說 it。'},
+      {kind:'fill', s:'Is that your book? ___', cue:'答案是：對', a:'Yes, it is.', bad:['Yes, he is.','Yes, I am.'], tip:'問的是東西（book），東西用 it。he 是「他」，I 是「我」。'},
+      {kind:'fill', s:'Is ___ my ruler?', cue:'問的是東西', a:'it', bad:['he','you'], tip:'he = 他，you = 你，都是人。東西要用 it。'},
+      {kind:'fill', s:'Is it ___ book?', cue:'問的是：這是一本書嗎？', a:'a', bad:['she','you'], tip:'she = 她，you = 你，都是人。「一本、一個」要用 a。'}
+    ]),
+    // 問句還是直述句：Is this…? / This is….
+    gStart: [
+      ['your pencil?','Is this',['This is','Am this']], ['his book?','Is that',['That is','Are that']],
+      ['her ruler?','Is this',['This is','Are this']], ['his pen?','Is that',['That is','Am that']],
+      ['your eraser?','Is that',['That is','Are that']], ['my marker?','Is this',['This is','Am this']],
+      ['my eraser.','This is',['Is this','Am this']], ['your marker.','That is',['Is that','Are that']],
+      ['her book.','This is',['Is this','Are this']], ['his ruler.','That is',['Is that','Am that']]
+    ].map(([r,a,bad])=>({kind:'fill', s:`___ ${r}`, a, bad, tip:schStartTip})),
+    // 重點：he → his、she → her（句型每回固定 1 題）
+    gHis: [
+      ...[['he','his',['her',"he's"]],['he','his',['he','her']],['she','her',['his',"she's"]]].map(([x,a,bad])=>({kind:'fill', big:true, s:`${x} → ___`, zh:x==='he'?'他 → 他的':'她 → 她的', a, bad, say:`${x}, ${a}`, tip:schHisHerTip, pt:`所有格 ${x}`})),
+      ...[['he → his',['he → her','she → his']],['she → her',['she → his','he → her']]].map(([a,bad])=>schPair(a,bad,schHisHerTip)),
+      {kind:'fill', s:"No, it's not. It's ___ eraser.", cue:'他的', a:'his', bad:['he',"he's"], tip:"he = 他；he's = he is。東西前面要用「他的」。"},
+      {kind:'fill', s:'That is ___ marker.', cue:'他的', a:'his', bad:['he',"he's"], tip:"he = 他；he's = he is。東西前面要用「他的」。"},
+      {kind:'fill', s:'This is ___ pen.', cue:'她的', a:'her', bad:['she',"she's"], tip:"she = 她；she's = she is。東西前面要用「她的」。"},
+      ...[['Apollo','阿波羅','his'],['Athena','雅典娜','her'],['Pan','牧神潘','his'],['Athena','雅典娜','her'],['Apollo','阿波羅','his'],['Pan','牧神潘','his']].map(([n,zh,p],i)=>({
+        kind:'fill', s:`${n} has ${art(SCH_W[i].w)} ${SCH_W[i].w}. It's ___ ${SCH_W[i].w}.`, cue:`${n}（${zh}）是${p==='his'?'男生':'女生'}`,
+        a:p, bad:[p==='his'?'her':'his'], tip:schHisHerTip}))
+    ],
+    // my / your：東西前面要用「誰的」，不能用 I / you
+    gWho: [
+      {kind:'fill', s:'This is ___ eraser.', cue:'我的', a:'my', bad:['I','me'], tip:'I = 我；「我的」是另一個字。東西前面要用「誰的」。'},
+      {kind:'fill', s:'That is ___ marker.', cue:'你的', a:'your', bad:['you',"you're"], tip:'you = 你；「你的」後面多一個 r，沒有撇。'},
+      {kind:'fill', s:'Is that ___ eraser?', cue:'你的', a:'your', bad:['you',"you're"], tip:'you = 你；「你的」後面多一個 r，沒有撇。'},
+      schPair('I → my', ['I → me','you → my'], 'I = 我，you = 你。找「我 → 我的」或「你 → 你的」。'),
+      schPair('you → your', ['you → my','I → your'], 'I = 我，you = 你。找「我 → 我的」或「你 → 你的」。')
+    ],
+    // 聽到一句話，怎麼回答
+    gTalk: [
+      ['We can go home now!','Nice!',["I'm ten.",'What happened?'],'可以回家是好消息，想想看哪一句是「太好了」。'],
+      ['We can play now!','Nice!',["I'm fine.","It's a pen."],'可以玩是好消息，想想看哪一句是「太好了」。'],
+      ['Oh, no! My book!','What happened?',['Nice!',"I'm ten."],'Oh, no! 是不好的事，想想看哪一句是「發生什麼事？」。'],
+      ['How are you?',"I'm fine.",["I'm ten.",'Nice!'],'How are you? 是問「你好嗎？」，不是問幾歲。'],
+      ['How old are you?',"I'm ten.",["I'm fine.","It's a pen."],'How old 是問「幾歲」，要回答數字。'],
+      ["What's this?","It's a pen.",["I'm fine.",'Yes, I am.'],'What 是問「什麼東西」，要回答東西的名字。']
+    ].map(([zh,a,bad,tip])=>({kind:'zhsent', label:'怎麼回答', hear:true, zh, ask:'聽到這句話，怎麼回答？', a, bad, tip, pt:`怎麼回答：${zh}`})),
+    rHome: schRead(SCH_STORY.home, [
+      ['Where are Apollo and Athena?','at home',['at school','at the park'],'Where 問「在哪裡」。看第 1 行，at 後面寫什麼？'],
+      ['What does Athena see on the floor?','a ruler',['a marker','a pen'],'What 問「什麼東西」。看第 2 行，sees 後面寫什麼？'],
+      ["Is that Apollo's ruler?","No, it's not.",['Yes, it is.',"We don't know."],"Apollo's = Apollo 的。看第 4 行，Apollo 怎麼回答？"],
+      ['Who does the ruler belong to?','Mom',['Apollo','Athena'],"belong to = 屬於，就是問「這是誰的」。看第 4 行，It's 後面寫誰的？"],
+      ['It is ___ ruler.',"Mom's",["Apollo's","Athena's"],"名字加 's 就是「…的」。看第 4 行，It's 後面寫誰的？"],
+      ['Does Athena see a marker?',"No, she doesn't.",['Yes, she does.',"We don't know."],'看第 2 行，Athena 看到什麼？再跟問題比一比。']
+    ]),
+    rSchool: schRead(SCH_STORY.school, [
+      ['Where are Athena and Pan?','at school',['at home','at the mall'],'Where 問「在哪裡」。看第 1 行，at 後面寫什麼？'],
+      ['What does Pan see?','a book',['a ruler','an eraser'],'What 問「什麼東西」。看第 2 行，sees 後面寫什麼？'],
+      ["Is that Pan's book?","No, it's not.",['Yes, it is.',"We don't know."],"Pan's = Pan 的。看第 3、4 行：Pan 問的，誰說 Yes？書就是誰的。"],
+      ['It is ___ book.',"Athena's",["Pan's","Mom's"],"名字加 's 就是「…的」。看第 4 行，誰說 Yes, it is.？"],
+      ['Who does the marker belong to?',"We don't know.",['Athena','Pan'],'belong to = 屬於，就是問「這是誰的」。看第 5～7 行，有寫是誰的嗎？沒有寫的不能猜。'],
+      ['Where do they take the marker?','to the lost and found',['to the mall','to the park'],'Where 問「去哪裡」。看第 7 行，to 後面寫什麼？']
+    ]),
+    rPark: schRead(SCH_STORY.park, [
+      ['Where are Apollo and Pan?','at the park',['at home','at school'],'Where 問「在哪裡」。看第 1 行，at 後面寫什麼？'],
+      ['What does Apollo see?','a pencil',['a ruler','a marker'],'What 問「什麼東西」。看第 2 行，sees 後面寫什麼？'],
+      ["Is that Athena's pencil?",'Yes, it is.',["No, it's not.","We don't know."],"Athena's = Athena 的。看第 4 行，寫的是誰的 pencil？"],
+      ['It is ___ pencil.',"Athena's",["Pan's","Apollo's"],"名字加 's 就是「…的」。看第 4 行，It's 後面寫誰的？"],
+      ['Who does the eraser belong to?','Pan',['Athena','Apollo'],'belong to = 屬於，就是問「這是誰的」。看第 6 行，my = 我的，這句話是誰說的？'],
+      ['Does Apollo see an eraser?','Yes, he does.',["No, he doesn't.","We don't know."],'看第 2 行，Apollo 看到哪兩樣東西？再跟問題比一比。'],
+      ['Where can they go now?','home',['to school','to the mall'],'Where 問「去哪裡」。看第 7 行，go 後面寫什麼？']
+    ]),
     gPoss: SCH_POSS.map(x=>({kind:'fill', big:true, s:`${x.s} → ___`, zh:x.zh, a:x.p, bad:x.bad, say:x.p,
       tip:'I → my ・ you → your ・ he → his ・ she → her ・ we → our ・ they → their。', pt:`所有格 ${x.s}`})),
     gMy: SCH_POSS.flatMap((x,k)=>[SCH_W[k%6], SCH_W[(k+3)%6]].map(n=>({
       kind:'fill', s:`${x.who} ${(x.s==='he'||x.s==='she')?'has':'have'} ${art(n.w)} ${n.w}. It's ___ ${n.w}.`,
       a:x.p, bad:x.bad, tip:`${x.s} → ${x.p}（${x.zh.split(' → ')[1]}）。${x.bad[0]} 不是「的」。`}))),
-    gOrder: SCH_ORDER.map(([s,zh,extra])=>({kind:'order', s, zh, extra, tip:schOrderTip(s)})),
-    paper: paperItems(SCH_W, ["Is this your pencil?","Is that his book?","Yes, it is.","No, it's not.","It's my pencil.","It's her ruler."])
+    gOrder: SCH_ORDER.map(([s,zh,extra,tip])=>({kind:'order', s, zh, extra, tip:tip||schOrderTip(s)})),
+    // 常錯：看圖，東西是誰的
+    gOwner: SCH_OWN.flatMap(sc=>[0,1].map(k=>{
+      const a=schOwner(sc,k);
+      return {kind:'fill', pic:sc, s:`It is ___ ${sc.objs[k]}.`, a:`${a}'s`, bad:sc.names.filter(n=>n!==a).map(n=>`${n}'s`),
+        tip:'先找到東西，再用手指沿著線走到名字。', pt:`看圖找主人：It is ${a}'s ${sc.objs[k]}.`};
+    })),
+    // 常錯：看圖，Yes / No 要跟主人對得上
+    gOwnAns: SCH_OWN.flatMap(sc=>[0,1,2].map(k=>{
+      const o=sc.objs[k], own=schOwner(sc,k), yes=k===2, asked=yes ? own : sc.names.find(n=>n!==own);
+      const other=sc.names.find(n=>n!==own && n!==asked);
+      return {kind:'zhsent', pic:sc, zh:`Is it ${asked}'s ${o}?`, ask:'看圖，選出正確的回答',
+        a:yes ? 'Yes, it is.' : `No, it's not. It's ${own}'s ${o}.`,
+        bad:yes ? [`No, it's not. It's ${other}'s ${o}.`, `Yes, it's ${other}'s ${o}.`] : [`Yes, it's ${own}'s ${o}.`, `No, it's not. It's ${other}'s ${o}.`],
+        tip:'先沿著線找到東西的主人，再跟題目的名字比。名字一樣 → Yes；名字不一樣 → No。', pt:`看圖回答：Is it ${asked}'s ${o}?`};
+    })),
+    // 常錯：is 後面放一個，are 後面放很多個
+    gOne: [
+      ['Look! This is my ___.','eraser',['erasers','pens']], ['That is his ___.','book',['books','rulers']], ['It is her ___.','pen',['pens','markers']],
+      ['Look! That is your ___.','ruler',['rulers','books']], ['This is his ___.','pencil',['pencils','erasers']], ['It is my ___.','marker',['markers','pencils']],
+      ['They are my ___.','pens',['pen','book']], ['Look! They are her ___.','books',['book','ruler']], ['They are your ___.','pencils',['pencil','eraser']]
+    ].map(([s,a,bad])=>({kind:'fill', s, a, bad, tip:SCH_BE_TIP})),
+    gIsAre: [
+      ['___ his book.','That is',['This are','They are']], ['___ my ruler.','This is',['That are','They are']], ['___ her pencil.','It is',['It am','It are']],
+      ['___ your eraser.','That is',['That are','They are']], ['___ his marker.','This is',['This are','It am']],
+      ['___ my pens.','They are',['This is','They is']], ['___ his books.','They are',['That is','It is']], ['___ her rulers.','They are',['It is','They is']]
+    ].map(([s,a,bad])=>({kind:'fill', s, a, bad, tip:'先看後面的東西：一個 → 用 is；很多個（有 s）→ 用 are。am 只跟 I 一起用。'})),
+    // 常錯：It is 後面要放「誰的」
+    gIsPoss: [
+      ['It ___ book.','is his',['is you','is an']], ['It ___ pen.','is your',['is you','is an']], ['It ___ ruler.','is her',['is she','is an']],
+      ['It ___ pencil.','is my',['is I','is an']], ['It ___ eraser.','is his',['is he','is a']], ['It ___ marker.','is their',['is they','is an']],
+      ['It ___ book.','is your',['is you','is they']]
+    ].map(([s,a,bad])=>({kind:'fill', s, a, bad, tip:SCH_WHOSE_TIP+(bad.includes('is an')?' an 只放在 eraser 這種母音開頭的字前面。':bad.includes('is a')?' eraser 是母音開頭，不用 a。':''), pt:`${s}（${a}）`})),
+    gFind: [
+      {toks:["This","are","his","book","."], wrong:1, fixed:"This is his book.", tip:"book 是一本。一個東西要用 is。"},
+      {toks:["It","is","you","book","."], wrong:2, fixed:"It is your book.", tip:"東西前面要放「誰的」。you 是「你」。"},
+      {toks:["This","is","my","pens","."], wrong:3, fixed:"This is my pen.", tip:"This is 說的是一個，東西不加 s。"},
+      {toks:["That","are","my","ruler","."], wrong:1, fixed:"That is my ruler.", tip:"ruler 是一把。一個東西要用 is。"},
+      {toks:["It","is","she","pencil","."], wrong:2, fixed:"It is her pencil.", tip:"東西前面要放「誰的」。she 是「她」。"},
+      {toks:["It","is","Ben","eraser","."], wrong:2, fixed:"It is Ben's eraser.", tip:"名字加 's 才是「誰的」。"}
+    ].map(f=>Object.assign({kind:'find'}, f)),
+    paper: paperItems(SCH_W, ["Is this your pencil?","Is that his book?","Yes, it is.","No, it's not.","It's my pencil.","It's her ruler.",
+      "This is my eraser.","That is your marker.","Is that your eraser?","It's his eraser.","That is his book."])
+      .concat([{kind:'paper', text:"It's Ben's pencil.", tip:sentTip("It's Ben's pencil.")+" 名字加 's = 誰的，Ben's 也有撇。"}])
   }, contrBanks(
     [
       {long:'It is', short:"It's", bs:['Its',"It'is"], bl:['It are','It am'], tip:"It is → It's：i 不見了，用撇「'」代替。"},
@@ -375,7 +553,9 @@ const SCH = {
       G("isn't",[1,3],[',','z','.'],{zh:"is not 縮短",say:"isn't",tip:"isn't：撇放在 n 和 t 中間。"}),
       apoGap("No, it's not.",{tip:"it's = it is，撇放在 t 和 s 中間。"}),
       apoGap("It's my pencil.",{tip:"It's = It is，撇放在 t 和 s 中間。"}),
-      apoGap("It's his book.",{tip:"It's = It is，撇放在 t 和 s 中間。"})
+      apoGap("It's his book.",{tip:"It's = It is，撇放在 t 和 s 中間。"}),
+      G("Ben's",[3,4],[',','z','.'],{zh:"Ben 的",say:"Ben's",tip:"名字變成「誰的」：先寫撇，再寫 s。"}),
+      G("Amy's",[3,4],[',','z','.'],{zh:"Amy 的",say:"Amy's",tip:"名字變成「誰的」：先寫撇，再寫 s。"})
     ],
     [
       {toks:["Its","my","pencil","."], wrong:0, fixed:"It's my pencil.", tip:"It is → It's，要有撇。"},
@@ -384,7 +564,13 @@ const SCH = {
       {toks:["Is","this","you're","pencil","?"], wrong:2, fixed:"Is this your pencil?", tip:"you're = you are；「你的」要用 your。"},
       {toks:["No",",","it","isnt","."], wrong:3, fixed:"No, it isn't.", tip:"isn't 中間要有撇。"},
       {toks:["It's","she","ruler","."], wrong:1, fixed:"It's her ruler.", tip:"she 的所有格是 her。"},
-      {toks:["That's","they","book","."], wrong:1, fixed:"That's their book.", tip:"they 的所有格是 their。"}
+      {toks:["That's","they","book","."], wrong:1, fixed:"That's their book.", tip:"they 的所有格是 their。"},
+      {toks:["This is","your","pencil","?"], wrong:0, fixed:"Is this your pencil?", tip:schStartTip},
+      {toks:["That","is","he","marker","."], wrong:2, fixed:"That is his marker.", tip:"he = 他；東西前面要用「他的」his。"},
+      {toks:["This","is","I","eraser","."], wrong:2, fixed:"This is my eraser.", tip:"I = 我；東西前面要用「我的」my。"},
+      {toks:["Is","that","you","eraser","?"], wrong:2, fixed:"Is that your eraser?", tip:"you = 你；東西前面要用「你的」your。"},
+      {toks:["Apollo","has","a","pen",".","It's","her","pen","."], wrong:6, fixed:"Apollo has a pen. It's his pen.", tip:"Apollo 是男生。"+schHisHerTip},
+      {toks:["Yes",",","it's","."], wrong:2, fixed:"Yes, it is.", tip:"Yes 的短回答不能縮寫，要寫完整的 it is。"}
     ],
     [
       {s:'___ my pencil.', a:"It's", bad:['Its','It'], tip:"It's = It is：It is my pencil."},
@@ -393,7 +579,9 @@ const SCH = {
       {s:'This is ___ pencil. (you)', a:'your', bad:["you're",'you'], tip:"you're = you are；「你的」是 your。"},
       {s:'That is ___ book. (Tom and Amy)', a:'their', bad:["they're",'there'], tip:"their = 他們的；they're = they are；there = 那裡。"},
       {s:"___ my friends. (They are)", a:"They're", bad:['Their','There'], tip:"They are → They're；Their 是「他們的」。"},
-      {s:'Is this ___ ruler? (she)', a:'her', bad:["she's",'she'], tip:"she's = she is；「她的」是 her。"}
+      {s:'Is this ___ ruler? (she)', a:'her', bad:["she's",'she'], tip:"she's = she is；「她的」是 her。"},
+      {s:'Yes, ___.', a:'it is', bad:["it's",'is'], tip:'Yes 的短回答不能縮寫，要有 it，也要有 is。'},
+      {s:'No, ___.', a:"it's not", bad:['is not','it is'], tip:"No 後面要有 it，也要有 not。"}
     ]
   ))
 };
@@ -446,8 +634,25 @@ const PIC = (()=>{
     desk:{in:[150,124], on:[150,78], under:[150,FLOOR]},
     chair:{on:[144,112], under:[148,FLOOR]}
   };
+  // 找主人的圖東西要一眼看得出來，書、原子筆、彩色筆另外畫大一點
+  const BIG = {
+    book:{w:50,h:58,d:(L,T,S)=>`<rect x="${L+4}" y="${T+3}" width="46" height="55" rx="3" fill="#ffffff" ${S}/><rect x="${L}" y="${T}" width="46" height="55" rx="3" fill="#3f7fd1" ${S}/><line x1="${L+7}" y1="${T+1}" x2="${L+7}" y2="${T+54}" stroke="#24384d" stroke-width="1.5"/><rect x="${L+14}" y="${T+10}" width="25" height="13" rx="2" fill="#ffffff"/>`},
+    pen:{w:84,h:12,d:(L,T,S)=>`<polygon points="${L},${T+6} ${L+13},${T+1} ${L+13},${T+11}" fill="#c9d3dd" ${S}/><rect x="${L+12}" y="${T}" width="66" height="12" rx="3" fill="#7a58b0" ${S}/><rect x="${L+78}" y="${T+3}" width="6" height="6" rx="1" fill="#c9d3dd" ${S}/><path d="M${L+74} ${T-4} H${L+50}" stroke="#24384d" stroke-width="3" stroke-linecap="round"/><path d="M${L+74} ${T-4} V${T+1}" stroke="#24384d" stroke-width="3"/>`},
+    marker:{w:76,h:22,d:(L,T,S)=>`<rect x="${L}" y="${T+7}" width="9" height="8" fill="#16603d" ${S}/><polygon points="${L+8},${T+5} ${L+20},${T} ${L+20},${T+22} ${L+8},${T+17}" fill="#e9eef3" ${S}/><rect x="${L+20}" y="${T}" width="56" height="22" rx="4" fill="#2fa36b" ${S}/><rect x="${L+58}" y="${T+1}" width="7" height="20" fill="#16603d"/>`}
+  };
+  // spec：{names:[3 個名字], objs:[3 個東西], link:[名牌連到第幾個東西]}
+  function owners({names, objs, link}){
+    const X=[52,150,248], BASE=182, size=o=>BIG[o]||OBJ[o];
+    let s=`<rect width="300" height="200" rx="16" fill="#f3f7fb"/><rect x="0" y="140" width="300" height="60" fill="#e6d3b8"/>`;
+    names.forEach((n,i)=>{ const k=link[i], y=BASE-size(objs[k]).h-(objs[k]==='pen'?9:4);
+      s+=`<line x1="${X[i]}" y1="48" x2="${X[k]}" y2="${y}" stroke="#2f6db3" stroke-width="3" stroke-linecap="round"/><circle cx="${X[k]}" cy="${y}" r="4" fill="#2f6db3"/>`; });
+    objs.forEach((o,k)=>{ const {w,h}=size(o), L=X[k]-w/2, T=BASE-h; s+= BIG[o] ? BIG[o].d(L, T, 'stroke="#24384d" stroke-width="2" stroke-linejoin="round"') : one(o, L, T, k); });
+    names.forEach((n,i)=>{ s+=`<rect x="${X[i]-36}" y="14" width="72" height="36" rx="10" fill="#ffffff" stroke="#24384d" stroke-width="2"/><text x="${X[i]}" y="39" text-anchor="middle" font-family="Arial, sans-serif" font-size="21" font-weight="700" fill="#24384d">${n}</text>`; });
+    return `<svg viewBox="0 0 300 200" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">${s}</svg>`;
+  }
   // spec：{f:'desk', p:'under', o:'eraser', n:1}；沒有 o 就只畫家具
   function svg(spec){
+    if(spec.names) return owners(spec);
     const {f,p,o,n=1}=spec;
     let s=`<rect width="300" height="200" rx="16" fill="#f3f7fb"/><rect x="0" y="${FLOOR}" width="300" height="28" fill="#dde6ee"/>`;
     const inside = o && p==='in';
@@ -491,22 +696,42 @@ function s4Others(sc){
   const pick = sameF.concat(other, S4_SPOTS.filter(([p,f])=>f!==sc.f && p!==sc.p)).slice(0,2);
   return pick.map(([p,f])=>({f,p,o:sc.o,n:sc.n}));
 }
+/* --- 2026-12-25 依評量錯題新增：有沒有 s、Where / What、in the box 三塊、desk / chair --- */
+// 和上面同樣的位置，但一個和很多個對調（pencils、erasers、rulers 才會出現）
+const S4_FLIP = S4_SCENES.map(sc=>{
+  const pl=!sc.pl, n=pl?2:1, noun=S4_OBJ.find(x=>x[0]===sc.o)[pl?1:0];
+  return Object.assign({}, sc, {pl, n, noun, q: pl?`Where are the ${noun}?`:`Where's the ${noun}?`,
+    a:`${pl?"They're":"It's"} ${sc.p} the ${sc.f}.`, spec:Object.assign({}, sc.spec, {n})});
+});
+const s4Be = sc => sc.pl ? 'are' : 'is';
+const s4Say = sc => `The ${sc.noun} ${s4Be(sc)} ${sc.p} the ${sc.f}.`;
+const S4_STIP = '先看東西的字尾：有 s 是很多個，用 are；沒有 s 是一個，用 is。';
+const S4_STIP2 = '看空格後面：are 前面放很多個（字尾有 s）；is 前面放一個（沒有 s）。';
+const S4_ITTIP = '看空格後面：is 前面放一個東西；are 前面放很多個東西。I 後面只用 am。';
+const S4_WHTIP = '看 B 怎麼回答：回答「地方」就是問 Where（哪裡）；回答「東西的名字」就是問 What（什麼）。';
+const S4_PTIP = '說東西在哪裡，三塊都要有：in / on / under ＋ the ＋ 地方。';
+const S4_FTIP = 'chair = 椅子，有椅背，用來坐；desk = 書桌，用來寫字；box = 箱子，用來裝東西。';
+const S4_N = [['marker','on','desk'],['pen','under','chair'],['pencil','in','box'],['book','on','chair'],['eraser','under','desk'],['ruler','in','desk']];
+const s4Wh = (s, a, bad) => ({kind:'fill', s, a, bad, say:s.replace('___',a).replace(/[AB]: /g,''), tip:S4_WHTIP});
 const SCH4 = {
   name:'學校 Unit 4', sub:'in / on / under', cls:'',
-  desc:{words:'box、chair、desk、in、on、under（看圖）', grammar:"Where's…? It's under the chair.（看圖）", contr:"Where's、It's、They're", paper:'聽 iPad 念，寫在紙上'},
+  desc:{words:'box、chair、desk、in、on、under（看圖）', grammar:"有 s 用 are、Where / What、in the box", contr:"Where's、It's、They're、句尾標點", paper:'聽 iPad 念，寫在紙上'},
   groups:{
-    words:[[['wPic'],2],[['wZh','wListen'],1],[['wGap'],2]],
-    grammar:[[['gWhere'],1],[['gPickPic'],1],[['gBe','gSubj'],1],[['gAns'],1],[['gOrder'],1]],
+    words:[[['wPic'],1],[['wFurn'],1],[['wZh','wListen','wWh'],1],[['wGap'],2]],
+    grammar:[[['gIsAre','gNoun','gPair'],1],[['gWh'],1],[['gPlace'],1],[['gWhere','gPickPic','gBe','gSubj','gAns'],1],[['gOrder','gOrder2'],1]],
     contr:[[['cShort','cLong'],2],[['cGap'],1],[['cFind'],1],[['cFill'],1]],
     paper:[[['paper'],5]]
   },
   vocab:S4_W,
-  sentences:["Where's the eraser?","It's under the chair.","Where are the books?","They're in the box."],
+  sentences:["Where's the eraser?","It's under the chair.","Where are the books?","They're in the box.","The pencils are in the box."],
   pairsTitle:'縮寫：長的 → 短的',
   pairs:[['Where is',"Where's"],['It is',"It's"],['They are',"They're"]],
   notes:[
     {h:'in / on / under', pics:[{f:'box',p:'in',o:'ball'},{f:'box',p:'on',o:'ball'},{f:'desk',p:'under',o:'ball'}], labels:['in 裡面','on 上面','under 下面']},
     {h:'一個還是很多個？', html:"一個：<b>Where's</b> the eraser? → <span class=\"s\">It's</span> under the chair.<br>很多個：<b>Where are</b> the books? → <span class=\"s\">They're</span> in the box."},
+    {h:'先看有沒有 s', html:"沒有 s（一個）：The pencil <b>is</b> in the box.<br>有 s（很多個）：The pencil<span class=\"s\">s</span> <b>are</b> in the box."},
+    {h:'Where 還是 What？', html:"問地方：<b>Where</b> is the ruler? → It's <span class=\"s\">on the chair</span>.<br>問東西：<b>What</b> is this? → It's <span class=\"s\">a ruler</span>."},
+    {h:'說在哪裡，三塊都要有', html:"<b>in / on / under</b> ＋ <b>the</b> ＋ <b>地方</b>：in the box、on the desk、under the chair。"},
     {h:'聽起來一樣，意思不同', html:"<b>It's</b> = It is ・ <b>Its</b> = 它的。<b>They're</b> = They are ・ <b>Their</b> = 他們的。"}
   ],
   banks:{
@@ -531,7 +756,49 @@ const SCH4 = {
       {kind:'order', pic:sc.spec, s:sc.q, zh:`${S4_OZH[sc.o]}在哪裡？`, extra:[sc.pl?'is':'are'], tip:s4NumTip(sc)},
       {kind:'order', pic:sc.spec, s:sc.a, zh:sc.zh, extra:[sc.pl?'Their':'Its'], tip:`${s4NumTip(sc)} 回答順序：It's / They're → in / on / under → the → 地方。`}
     ]),
-    paper: paperItems(S4_W, ["Where's the eraser?","It's under the chair.","Where are the books?","They're in the box.","It's on the desk.","They're under the desk."]),
+    // 單字放進句子：desk / chair / box
+    wFurn: ['desk','chair','box'].map(f=>({kind:'fill', pic:{f}, s:'Where is the ___?', a:f, bad:S4_POOL.f.filter(x=>x!==f), tip:S4_FTIP, pt:`看圖填 ${f}：Where is the ___?`}))
+      .concat(S4_FLIP.map(sc=>({kind:'fill', pic:sc.spec, s:`${sc.a.replace(sc.f+'.','___.')}`, a:sc.f, bad:S4_POOL.f.filter(x=>x!==sc.f), tip:S4_FTIP, pt:`看圖填 desk/chair/box：${sc.a}`}))),
+    // Where / What 的意思、聽力、拼字
+    wWh: [['Where','哪裡','Where = 哪裡，問地方；拼法 Wh-ere。'],['What','什麼','What = 什麼，問東西；拼法 Wh-at。'],['How','怎麼樣','How = 怎麼樣，例如問天氣。']].flatMap(([a,zh,tip])=>[
+        {kind:'zhword', zh, a, pool:['Where','What','How'], tip}, {kind:'listenword', a, pool:['Where','What','How'], tip}])
+      .concat([G('Where',[2,3],['a','t','y'],{zh:'哪裡', say:'Where', tip:'Where 和 What 都是 Wh 開頭；問地方的字，字尾是 ere。'}),
+               G('What',[2,3],['e','r','y'],{zh:'什麼', say:'What', tip:'Where 和 What 都是 Wh 開頭；問東西的字，字尾是 at。'})]),
+    // 有沒有 s：is / are
+    gIsAre: S4_FLIP.concat(S4_SCENES).map(sc=>({kind:'fill', pic:sc.spec, s:`The ${sc.noun} ___ ${sc.p} the ${sc.f}.`, a:s4Be(sc), bad:[sc.pl?'is':'are'], tip:S4_STIP})),
+    gNoun: S4_N.flatMap(([o,p,f])=>[
+        {kind:'fill', s:`___ are ${p} the ${f}.`, a:`The ${o}s`, bad:[`The ${o}`,`${o==='eraser'?'An':'A'} ${o}`], tip:S4_STIP2},
+        {kind:'fill', s:`___ is ${p} the ${f}.`, a:`The ${o}`, bad:[`The ${o}s`,'They'], tip:S4_STIP2}])
+      .concat([['is','on','chair'],['are','under','desk'],['is','in','box'],['are','on','desk']].map(([b,p,f])=>(
+        {kind:'fill', s:`___ ${b} ${p} the ${f}.`, a:b==='is'?'It':'They', bad:[b==='is'?'They':'It','I'], tip:S4_ITTIP}))),
+    gPair: S4_N.flatMap(([o,p,f])=>[
+        {kind:'fill', s:`The ___ ${p} the ${f}.`, a:`${o}s are`, bad:[`${o}s is`,`${o} are`], tip:S4_STIP},
+        {kind:'fill', s:`The ___ ${p} the ${f}.`, a:`${o} is`, bad:[`${o}s is`,`${o} are`], tip:S4_STIP}]),
+    // Where 還是 What
+    gWh: [
+      s4Wh("A: ___ is the ruler? B: It's on the chair.",'Where',['What','How']),
+      s4Wh("A: ___ is the book? B: It's on the desk.",'Where',['What','How']),
+      s4Wh("A: ___ is the pen? B: It's under the desk.",'Where',['What','How']),
+      s4Wh("A: ___ is the eraser? B: It's in the box.",'Where',['What','How']),
+      s4Wh("A: ___ are the pencils? B: They're in the box.",'Where',['What','How']),
+      s4Wh("A: ___ are the markers? B: They're under the chair.",'Where',['What','How']),
+      s4Wh("A: ___ the book? B: It's on the desk.",'Where is',['What is','How is']),
+      s4Wh("A: ___ the marker? B: It's under the chair.",'Where is',['What is','How is']),
+      s4Wh("A: ___ the pens? B: They're on the desk.",'Where are',['What are','How are']),
+      s4Wh("A: ___ is this? B: It's a ruler.",'What',['Where','How']),
+      s4Wh("A: ___ is this? B: It's a desk.",'What',['Where','How']),
+      s4Wh("A: ___ is that? B: It's a chair.",'What',['Where','How']),
+      s4Wh("A: ___ this? B: It's a box.",'What is',['Where is','How is']),
+      s4Wh("A: ___ that? B: It's an eraser.",'What is',['Where is','How is'])
+    ],
+    // in / on / under ＋ the ＋ 地方
+    gPlace: S4_FLIP.map(sc=>({kind:'fill', pic:sc.spec, s:`The ${sc.noun} ${s4Be(sc)} ___.`, a:`${sc.p} the ${sc.f}`, bad:[`${sc.p} ${sc.f}`,`the ${sc.f}`], tip:S4_PTIP}))
+      .concat(S4_SPOTS.map(([p,f],i)=>({kind:'fill', pic:{f,p,o:S4_OBJ[i%6][0],n:1}, s:`It's ___ the ${f}.`, a:p, bad:[`at ${p}`,`${p} a`],
+        tip:'空格後面已經有 the 了，前面只要放一個字：in、on 或 under。'}))),
+    gOrder2: S4_FLIP.map(sc=>({kind:'order', pic:sc.spec, s:s4Say(sc), zh:sc.zh, extra:[sc.pl?'is':'are'], tip:`${S4_STIP} 順序：The → 東西 → is / are → in / on / under → the → 地方。`})),
+    paper: paperItems(S4_W, ["Where's the eraser?","It's under the chair.","Where are the books?","They're in the box.","It's on the desk.","They're under the desk."])
+      .concat([["The pencils are in the box."," pencils 有 s，用 are。"],["The pens are under the chair."," pens 有 s，用 are。"],["The marker is on the desk."," marker 沒有 s，用 is。"],["Where is the desk?"," 問地方用 Where。"]]
+        .map(([text,x])=>({kind:'paper', text, tip:sentTip(text)+x}))),
     ...contrBanks(
       [
         {long:'Where is', short:"Where's", bs:['Wheres',"Where'is"], bl:['Where are','Where am'], tip:"Where is → Where's：i 不見了，撇放在 e 和 s 中間。"},
@@ -543,7 +810,9 @@ const SCH4 = {
         apoGap("Where's the eraser?",{tip:"Where's = Where is，撇放在 e 和 s 中間。"}),
         apoGap("It's under the chair.",{tip:"It's = It is，撇放在 t 和 s 中間。"}),
         apoGap("They're in the box.",{tip:"They're = They are，撇放在 y 和 r 中間。"}),
-        G("They're",[4,6],[',','a','r'],{zh:"They are 縮短",say:"They're",tip:"They're：撇放在 y 和 r 中間。"})
+        G("They're",[4,6],[',','a','r'],{zh:"They are 縮短",say:"They're",tip:"They're：撇放在 y 和 r 中間。"}),
+        ...["They're under the chair.","It's in the box.","Where's the desk?"].map(t=>G(t,[t.length-1],['.','?',',',"'"].filter(c=>c!==t.slice(-1)),
+          {zh:'句尾要有標點', say:t, tip:'說一件事，句尾用句點；問問題，句尾用問號。'}))
       ],
       [
         {toks:["Wheres","the","eraser","?"], wrong:0, fixed:"Where's the eraser?", tip:"Where is → Where's，要有撇。"},
@@ -551,7 +820,11 @@ const SCH4 = {
         {toks:["Where's","the","pencils","?"], wrong:0, fixed:"Where are the pencils?", tip:"pencils 是很多枝，要用 Where are。"},
         {toks:["Its","under","the","chair","."], wrong:0, fixed:"It's under the chair.", tip:"It is → It's，要有撇。Its 是「它的」。"},
         {toks:["Their","in","the","box","."], wrong:0, fixed:"They're in the box.", tip:"They are → They're；Their 是「他們的」。"},
-        {toks:["Where","are","the","books","?","It's","in","the","box","."], wrong:5, fixed:"Where are the books? They're in the box.", tip:"很多本書，回答用 They're，不用 It's。"}
+        {toks:["Where","are","the","books","?","It's","in","the","box","."], wrong:5, fixed:"Where are the books? They're in the box.", tip:"很多本書，回答用 They're，不用 It's。"},
+        {toks:["What","is","the","ruler","?","It's","on","the","chair","."], wrong:0, fixed:"Where is the ruler? It's on the chair.", tip:"回答是地方（on the chair），要用問「哪裡」的字。"},
+        {toks:["It's","at","under","the","desk","."], wrong:1, fixed:"It's under the desk.", tip:"說在哪裡，in / on / under 只要放一個，前面不用再加別的字。"},
+        {toks:["Where","are","the","pencils","?","The","pencils","is","in","the","box","."], wrong:7, fixed:"Where are the pencils? The pencils are in the box.", tip:"有 s 是很多個，is 和 are 要選對。"},
+        {toks:["Where","is","the","pen","?","The","pen","are","under","the","chair","."], wrong:7, fixed:"Where is the pen? The pen is under the chair.", tip:"沒有 s 是一個，is 和 are 要選對。"}
       ],
       [
         {s:"___ the eraser? (Where is)", a:"Where's", bad:['Wheres','Where are'], tip:"Where is → Where's。"},
@@ -796,10 +1069,10 @@ const todayKey = () => { const d=new Date(); return `${d.getFullYear()}-${d.getM
 let settings = Object.assign({slow:true}, store.get(KEY.settings, {}));
 let errors = store.get(KEY.errors, []);
 let cu = store.get(KEY.unit, 'school3'); if(!UNITS[cu]) cu='school3';
-const newDay = () => ({date:todayKey(), prog:Object.fromEntries(Object.keys(UNITS).map(u=>[u, Object.fromEntries(MODE_KEYS.map(m=>[m,[]]))]))});
+const newDay = () => ({date:todayKey(), prog:Object.fromEntries(Object.keys(UNITS).map(u=>[u, Object.fromEntries(MODE_KEYS.concat(OPT_MODES).map(m=>[m,[]]))]))});
 let day = store.get(KEY.day, null);
 if(!day || day.date!==todayKey() || !day.prog) day = newDay();
-Object.keys(UNITS).forEach(u=>{ day.prog[u]=day.prog[u]||{}; MODE_KEYS.forEach(m=>{ if(!Array.isArray(day.prog[u][m])) day.prog[u][m]=[]; }); });
+Object.keys(UNITS).forEach(u=>{ day.prog[u]=day.prog[u]||{}; MODE_KEYS.concat(OPT_MODES).forEach(m=>{ if(!Array.isArray(day.prog[u][m])) day.prog[u][m]=[]; }); });
 const saveDay = () => store.set(KEY.day, day);
 const saveErrors = () => store.set(KEY.errors, errors);
 
@@ -854,7 +1127,8 @@ function pickItem(u, bankNames, used){
 }
 function buildRound(u, mode, n){
   const U=UNITS[u], groups=U.groups[mode], used=new Set(), list=[];
-  groups.forEach(([banks,c])=>{
+  groups.forEach(([all,c,same])=>{
+    const banks = same ? [rand(all)] : all;   // same：這幾題都從同一個題庫抽（短文：一回只讀一篇）
     for(let k=0;k<c;k++){ const p=pickItem(u,banks,used); list.push({u:p.u, b:p.b, i:p.i, kind:U.banks[p.b][p.i].kind, banks}); }
   });
   const allBanks=new Set(groups.flatMap(g=>g[0]));
@@ -883,7 +1157,7 @@ function startSession(mode){
 
 function renderQ(){
   const q=cur(), it=itemOf(q);
-  $('q-type').textContent = `${UNITS[q.u].name}・${TYPE_LABEL[q.kind]}` + (q.review?'・複習':'');
+  $('q-type').textContent = `${UNITS[q.u].name}・${it.story?'讀短文':it.label||TYPE_LABEL[q.kind]}` + (q.review?'・複習':'');
   $('q-count').textContent = `${R().length+1} / ${ROUND}`;
   $('q-bar').style.width = (R().length/ROUND*100)+'%';
   $('q-stars').textContent = '★'.repeat(session.stars);
@@ -973,6 +1247,12 @@ function logResult(q, res, given, aText){
 
 /* ---------- 共用元件 ---------- */
 function mkPrompt(body){ const p=el('div',{class:'prompt'}); body.appendChild(p); return p; }
+// 短文：每行有行號，提示會說「看第幾行」
+function storyEl(st){
+  const box=el('div',{class:'story'}, `<ol>${st.lines.map(x=>`<li>${esc(x)}</li>`).join('')}</ol><p class="muted small">${esc(st.gloss)}</p>`);
+  box.appendChild(speakBtn(st.lines.join(' '),'聽短文'));
+  return box;
+}
 // 選擇題：opts = [{label, value}]；onPick(value) 回傳 answer() 的結果
 function mcq(body, opts, correctVal, onPick){
   const long = opts.some(o=>String(o.label).length>16);
@@ -1079,6 +1359,7 @@ const RENDER = {
   },
   // 句子填空（選擇）
   fill(q, body, it){
+    if(it.story) body.appendChild(storyEl(it.story));
     const pr=mkPrompt(body);
     if(it.pic) pr.appendChild(picEl(it.pic));
     if(it.cue) pr.appendChild(el('div',{class:'cue'},esc(it.cue)));
@@ -1090,13 +1371,15 @@ const RENDER = {
   },
   // 看中文，選正確的英文句子
   zhsent(q, body, it){
+    if(it.story) body.appendChild(storyEl(it.story));
     const pr=mkPrompt(body);
     if(it.pic) pr.appendChild(picEl(it.pic));
     pr.appendChild(el('div',{class:'sentence'},esc(it.zh)));
     pr.appendChild(el('div',{class:'zh'},esc(it.ask||'選出正確的英文句子')));
-    if(it.pic) pr.appendChild(speakBtn(it.zh));
+    if(it.pic || it.story || it.hear) pr.appendChild(speakBtn(it.zh));
     mcq(body, [it.a].concat(it.bad).map(x=>({value:x,label:x})), it.a,
-      v=>answer(q, v===it.a, v, esc(it.a), it.a, it.tip));
+      v=>answer(q, v===it.a, v, esc(it.a), it.say||it.a, it.tip));
+    if(it.hear && !q.tries) setTimeout(()=>speak(it.zh),300);
   },
   // 排字卡
   order(q, body, it){
@@ -1212,7 +1495,7 @@ function renderHome(){
     tabs.appendChild(b);
   });
   const box=$('modes'); box.innerHTML='';
-  MODE_KEYS.forEach(m=>{
+  modesOf(cu).forEach(m=>{
     const arr=day.prog[cu][m], done=arr.length, right=arr.filter(x=>x!=='no').length, info=MODE_INFO[m];
     const status = done===0 ? `${U.desc[m]}，${ROUND} 題` : done<ROUND ? `做了 ${done} 題，還有 ${ROUND-done} 題` : `完成了！${right} / ${ROUND} 題答對或訂正`;
     const row=el('div',{class:'mode'});

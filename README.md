@@ -6,12 +6,12 @@
 
 分頁切換四組進度：
 
-- **學校 Unit 3**：pen、pencil、marker、eraser、book、ruler；Is this your pencil?；主詞與所有格
-- **學校 Unit 4**（12 月新增）：box、chair、desk、in、on、under；Where's the eraser? It's under the chair. / Where are the books? They're in the box.。題目大多看圖作答，圖片由程式畫成 SVG（`PIC`），不用外部圖檔
+- **學校 Unit 3**：pen、pencil、marker、eraser、book、ruler；Is this your pencil?；主詞與所有格。12/25 依評量錯題加入：he → his 和 she → her（`gHis`，句型每回固定 1 題）、Is this / This is（`gStart`）、my / your（`gWho`、`gIsPoss`）、一個或很多個（`gOne`、`gIsAre`）、看圖找主人與 Yes / No（`gOwner`、`gOwnAns`，圖由 `SCH_OWN` 決定）、怎麼回答（`gTalk`）、找錯（`gFind`）、短文（`SCH_STORY`，三篇神話人物小故事）
+- **學校 Unit 4**（12 月新增）：box、chair、desk、in、on、under；Where's the eraser? It's under the chair. / Where are the books? They're in the box.。題目大多看圖作答，圖片由程式畫成 SVG（`PIC`），不用外部圖檔。12/25 依評量錯題加入：名詞有沒有 s 配 is / are（`gIsAre`、`gNoun`、`gPair`）、Where / What（`gWh`、`wWh`）、in the box 三塊（`gPlace`）、desk / chair（`wFurn`）、句尾標點
 - **安親班 Unit 3**：watch a movie 等四個片語；He's / He isn't / They're / They aren't
 - **安親班 Unit 4**：sandwich、hot dog、soup、pancake、juice，12 月加 hamburger、french fries、salad、milkshake、yogurt（`C4_F2`）；What day…?；has / have、doesn't / don't、some / any
 
-每組四種練習：單字、句型、縮寫、紙上聽寫。縮寫是重點（補撇、長短式互換、找錯、They're / Their / There）。
+每組四種練習：單字、句型、縮寫、紙上聽寫。學校 Unit 3 多一個「短文」入口：單元的 `groups` 有寫 `read` 才會出現，一回 5 題都問同一篇，提示會說看第幾行。縮寫是重點（補撇、長短式互換、找錯、They're / Their / There）。
 
 規則：每回 5 題；不到 1 秒就按不算分（`TOO_FAST = 1000`）；第一次答錯先給提示再試一次，**重試時選項、字卡位置不變**；不用紅色。進度存在該台 iPad，localStorage 前綴 `kid2_nov_`。
 

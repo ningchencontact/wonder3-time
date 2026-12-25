@@ -69,12 +69,15 @@ function inPage(cfg) {
     for (const [u, U] of Object.entries(UNITS)) {
       const curly = JSON.stringify(U).match(/[A-Za-z][’‘]/);
       if (curly) bad(U.name, '英文裡有彎的撇（’），要改成直的（\'）');
-      for (const m of MODE_KEYS) {
+      const modes = [...MODE_KEYS, ...OPT_MODES.filter(m => U.groups[m])];
+      for (const m of modes) {
+        if (!U.desc[m]) bad(`${U.name}・${m}`, '沒有入口說明');
         const g = U.groups[m];
         if (!g) { bad(`${U.name}・${m}`, '沒有題型配方'); continue; }
         const sum = g.reduce((n, x) => n + x[1], 0);
         if (sum !== 5) bad(`${U.name}・${MODE_INFO[m].name}`, `配方加起來是 ${sum} 題，應該是 5 題`);
-        for (const [banks, need] of g) {
+        for (const [banks, need, same] of g) {
+          if (same) banks.filter(b => (U.banks[b]?.length || 0) < need).forEach(b => bad(U.name, `題庫 ${b} 不夠抽 ${need} 題`));
           const size = banks.reduce((n, b) => n + (U.banks[b]?.length || 0), 0);
           banks.filter(b => !U.banks[b]?.length).forEach(b => bad(U.name, `題庫 ${b} 不存在或是空的`));
           if (size < need) bad(U.name, `題庫 ${banks.join('＋')} 只有 ${size} 題，不夠抽 ${need} 題`);
@@ -85,6 +88,10 @@ function inPage(cfg) {
         if (!RENDER[it.kind] || !TYPE_LABEL[it.kind]) return bad(where, `沒有「${it.kind}」這種題型`);
         if (!it.tip || !it.tip.trim()) bad(where, '沒有 tip');
         let right, wrong;
+        if (it.story) {
+          const lines = [...it.tip.matchAll(/第 (\d)(?:[、～](\d))? 行/g)].flatMap(m => [m[1], m[2]]).filter(Boolean).map(Number);
+          if (!lines.length || lines.some(n => n < 1 || n > it.story.lines.length)) bad(where, '短文的提示要寫看第幾行，而且那一行要存在');
+        }
         if (it.kind === 'fill' || it.kind === 'zhsent') {
           if (it.kind === 'fill' && it.s.split('___').length !== 2) bad(where, '句子要剛好有一個 ___');
           if (!Array.isArray(it.bad) || it.bad.length < 1 || it.bad.length > 2) return bad(where, '干擾選項要有 1～2 個');
@@ -132,8 +139,9 @@ function inPage(cfg) {
           show('quiz'); renderQ();
         }, right, wrong);
       });
-      for (const m of MODE_KEYS) for (let k = 0; k < 20; k++) {
+      for (const m of modes) for (let k = 0; k < 20; k++) {
         const r = buildRound(u, m, 5);
+        if (m === 'read' && !r.every(q => q.b === r[0].b)) { bad(`${U.name}・${m}`, '一回裡出現兩篇短文'); break; }
         if (r.length !== 5 || !uniq(r.map(keyOf))) { bad(`${U.name}・${m}`, '抽出來的一回不是 5 題不重複的題目'); break; }
       }
     }
